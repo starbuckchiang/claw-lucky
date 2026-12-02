@@ -279,7 +279,7 @@
       if (isShopPay()) {
         const banner = document.getElementById("shopSimBanner");
         const text = banner?.querySelector("[data-sim-banner-text]");
-        if (text) text.textContent = "藍新 Sandbox：需登入。金額由伺服器依商品資料重算。取貨付款尚未開放。不會開立發票。";
+        if (text) text.textContent = "藍新 Sandbox：需登入。物流已啟用，信用卡付款後可選門市並建立取貨不付款寄件。取貨付款尚未開放。不會開立發票。";
         if (banner) banner.hidden = false;
       }
 
