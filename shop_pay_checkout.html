@@ -35,7 +35,7 @@
         <fieldset>
           <legend>付款方式</legend>
           <label class="shop-sim-choice"><input type="radio" name="paymentPath" value="card_cvs_nopay" checked /><span>信用卡一次付清＋超商取貨不付款</span></label>
-          <label class="shop-sim-choice"><input type="radio" name="paymentPath" value="cvs_cod" disabled /><span>超商取貨付款（尚未開放：Sandbox 無法完整測試取貨收款貨態）</span></label>
+          <label class="shop-sim-choice"><input type="radio" name="paymentPath" value="cvs_cod" /><span>超商取貨付款（到店取貨才收款；送到門市還不算已付款）</span></label>
         </fieldset>
         <button class="good-btn good-btn-primary" type="submit">建立待付款訂單</button>
       </form>
@@ -46,6 +46,6 @@
   <script src="./config.js?v=20260710-3"></script>
   <script src="./js/user.js?v=20260710-2"></script>
   <script src="./js/shop/shop-api.js?v=20260817-1"></script>
-  <script src="./js/shop/shop-pay.js?v=20261202-1"></script>
+  <script src="./js/shop/shop-pay.js?v=20261202-2"></script>
 </body>
 </html>

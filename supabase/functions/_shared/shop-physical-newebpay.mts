@@ -132,7 +132,8 @@ export function readSandboxConfig(env: Record<string, string | undefined>) {
   }
   const hosts = resolveShopHosts(env.NEWEBPAY_ENV);
   if (!hosts && !missing.includes("NEWEBPAY_ENV")) missing.push("NEWEBPAY_ENV");
-  const codEnabled = String(env.NEWEBPAY_C2C_COD_ENABLED || "").trim().toLowerCase() === "sandbox";
+  const codFlag = String(env.NEWEBPAY_C2C_COD_ENABLED ?? "sandbox").trim().toLowerCase();
+  const codEnabled = Boolean(hosts) && codFlag !== "off" && codFlag !== "false" && codFlag !== "0";
   return {
     ok: missing.length === 0 && Boolean(hosts),
     missing,
@@ -151,7 +152,7 @@ export function codAvailable(config: { codEnabled: boolean }): { ok: boolean; re
   }
   return {
     ok: false,
-    reason: "超商取貨付款尚未開放。商店的藍新 C2C 物流已經啟用，信用卡預付後可以選門市並建立取貨不付款寄件。Sandbox 仍無法完整測試送達門市、已取貨、逾期與退回，所以 TradeType=1 先不送出。",
+    reason: "超商取貨付款尚未開放。這條路徑只在藍新 Sandbox 送出，正式環境不會建立 TradeType=1。",
   };
 }
 

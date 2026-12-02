@@ -1,6 +1,6 @@
 import { handleCorsPreflight, jsonResponse } from "../_shared/cors.ts";
 import { createServiceClient, resolveAuthenticatedUser } from "../_shared/supabase-clients.ts";
-import { createPhysicalCheckout, mpgFormForOrder, storeMapForm } from "../_shared/shop-physical-flow.mts";
+import { createCodShipment, createPhysicalCheckout, mpgFormForOrder, storeMapForm } from "../_shared/shop-physical-flow.mts";
 
 function env() {
   return Deno.env.toObject();
@@ -30,6 +30,15 @@ function repoFrom(client: ReturnType<typeof createServiceClient>) {
       if (error) throw error;
       return data;
     },
+    async markShopLogisticsCreated(args: Record<string, unknown>) {
+      const { data, error } = await client.rpc("mark_shop_logistics_created", {
+        p_merchant_trade_no: args.merchantTradeNo,
+        p_logistics_trade_no: args.logisticsTradeNo,
+        p_logistics_no: args.logisticsNo,
+      });
+      if (error) throw error;
+      return data;
+    },
   };
 }
 
@@ -51,10 +60,13 @@ Deno.serve(async (req) => {
   const repo = repoFrom(createServiceClient());
   const action = String((body as { action?: string }).action || "create");
   try {
+    const merchantTradeNo = String((body as { merchantTradeNo?: string }).merchantTradeNo || "");
     const result = action === "mpg"
-      ? await mpgFormForOrder({ userId: String(user.id), merchantTradeNo: String((body as { merchantTradeNo?: string }).merchantTradeNo || ""), env: env(), repo })
+      ? await mpgFormForOrder({ userId: String(user.id), merchantTradeNo, env: env(), repo })
       : action === "store-map"
-      ? await storeMapForm({ userId: String(user.id), merchantTradeNo: String((body as { merchantTradeNo?: string }).merchantTradeNo || ""), env: env(), repo })
+      ? await storeMapForm({ userId: String(user.id), merchantTradeNo, env: env(), repo })
+      : action === "cod-shipment"
+      ? await createCodShipment({ userId: String(user.id), merchantTradeNo, env: env(), repo })
       : await createPhysicalCheckout({ userId: String(user.id), body: body as Record<string, unknown>, env: env(), repo });
     return jsonResponse(result.status, result.body, correlationId, req);
   } catch (error) {

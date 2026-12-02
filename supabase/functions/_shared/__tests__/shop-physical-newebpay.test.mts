@@ -14,7 +14,7 @@ import {
   resolveShopHosts,
   tradeSha,
 } from "../shop-physical-newebpay.mts";
-import { createPhysicalCheckout, returnRedirect } from "../shop-physical-flow.mts";
+import { createCodShipment, createPhysicalCheckout, createShipmentOnce, returnRedirect } from "../shop-physical-flow.mts";
 
 const key = "12345678901234567890123456789012";
 const iv = "1234567890123456";
@@ -32,9 +32,26 @@ test("missing sandbox settings are names only", () => {
   assert.equal(JSON.stringify(config).includes(key), false);
 });
 
-test("convenience-store cash on delivery stays closed until the sandbox flag is set", () => {
+test("sandbox opens convenience-store cash on delivery and production keeps it closed", () => {
+  const sandbox = readSandboxConfig({
+    NEWEBPAY_ENV: "sandbox",
+    NEWEBPAY_MERCHANT_ID: "MS1",
+    NEWEBPAY_HASH_KEY: key,
+    NEWEBPAY_HASH_IV: iv,
+    SHOP_PUBLIC_ORIGIN: "http://127.0.0.1:8765",
+  });
+  assert.equal(sandbox.codEnabled, true);
+  assert.equal(codAvailable(sandbox).ok, true);
+  const production = readSandboxConfig({
+    NEWEBPAY_ENV: "production",
+    NEWEBPAY_MERCHANT_ID: "MS1",
+    NEWEBPAY_HASH_KEY: key,
+    NEWEBPAY_HASH_IV: iv,
+    SHOP_PUBLIC_ORIGIN: "https://example.test",
+    NEWEBPAY_C2C_COD_ENABLED: "sandbox",
+  });
+  assert.equal(production.codEnabled, false);
   assert.match(codAvailable({ codEnabled: false }).reason, /尚未開放/);
-  assert.equal(codAvailable({ codEnabled: true }).ok, true);
 });
 
 test("credit fields round-trip and never include the hash key", async () => {
@@ -95,11 +112,22 @@ test("logistics print fields do not contain the hash key", async () => {
   assert.equal(fields.Version_, "1.0");
 });
 
-test("checkout refuses cash on delivery and a return URL is not a payment approval", async () => {
+test("sandbox checkout can create a cash-on-delivery order and production cannot", async () => {
+  let passed = null;
+  const env = { NEWEBPAY_ENV: "sandbox", NEWEBPAY_MERCHANT_ID: "MS1", NEWEBPAY_HASH_KEY: key, NEWEBPAY_HASH_IV: iv, SHOP_PUBLIC_ORIGIN: "http://127.0.0.1:8765" };
+  const created = await createPhysicalCheckout({
+    userId: "user-1",
+    body: { paymentPath: "cvs_cod", idempotencyKey: "k1", shipType: "1", recipientName: "測試人員", recipientPhone: "0912000000", recipientEmail: "shop-sim@example.com" },
+    env,
+    repo: { createShopPhysicalCheckout: async (args) => { passed = args; return { merchant_trade_no: "SP1", total_amount: 280 }; } },
+  });
+  assert.equal(created.status, 200);
+  assert.equal(passed.codEnabled, true);
+  assert.equal(passed.paymentPath, "cvs_cod");
   const refused = await createPhysicalCheckout({
     userId: "user-1",
     body: { paymentPath: "cvs_cod", idempotencyKey: "k1", shipType: "1" },
-    env: { NEWEBPAY_ENV: "sandbox", NEWEBPAY_MERCHANT_ID: "MS1", NEWEBPAY_HASH_KEY: key, NEWEBPAY_HASH_IV: iv, SHOP_PUBLIC_ORIGIN: "http://127.0.0.1:8765" },
+    env: { ...env, NEWEBPAY_ENV: "production" },
     repo: { createShopPhysicalCheckout: () => { throw new Error("should not create"); } },
   });
   assert.equal(refused.status, 409);
@@ -111,6 +139,69 @@ test("checkout refuses cash on delivery and a return URL is not a payment approv
     NEWEBPAY_HASH_IV: iv,
     SHOP_PUBLIC_ORIGIN: "http://127.0.0.1:8765",
   }, "SP1") || "", /shop_pay_return.html/);
+});
+
+test("cash on delivery shipment uses TradeType 1 and does not collect payment by itself", async () => {
+  const env = {
+    NEWEBPAY_ENV: "sandbox",
+    NEWEBPAY_MERCHANT_ID: "MS1",
+    NEWEBPAY_HASH_KEY: key,
+    NEWEBPAY_HASH_IV: iv,
+    SHOP_PUBLIC_ORIGIN: "http://127.0.0.1:8765",
+    SUPABASE_URL: "https://example.test",
+  };
+  const missingStore = await createCodShipment({
+    userId: "user-1",
+    merchantTradeNo: "SP1",
+    env,
+    repo: { getOwnOrder: async () => ({ logistics_trade_type: "1", payment_method: "CVS_COD", payment_status: "unpaid", merchant_trade_no: "SP1" }) },
+  });
+  assert.equal(missingStore.status, 409);
+  const cipher = await encryptHex("TradeNo=LG1&LgsNo=CODE1", key, iv);
+  const hash = await tradeSha(cipher, key, iv);
+  let called = 0;
+  const shipped = await createShipmentOnce({
+    order: {
+      merchant_trade_no: "SP1",
+      logistics_trade_type: "1",
+      payment_status: "unpaid",
+      recipient_name: "測試人員",
+      recipient_phone: "0912000000",
+      recipient_email: "shop-sim@example.com",
+      pickup_store_id: "123456",
+      total_amount: 280,
+      ship_type: "1",
+    },
+    env,
+    now: 1700000000,
+    repo: { markShopLogisticsCreated: async (args) => args },
+    fetchImpl: async (url, init) => {
+      called += 1;
+      assert.equal(url, "https://ccore.newebpay.com/API/Logistic/createShipment");
+      const params = new URLSearchParams(String(init.body));
+      const plain = await decryptHex(params.get("EncryptData_") || "", key, iv);
+      assert.match(plain || "", /TradeType=1/);
+      assert.equal(String(init.body).includes(key), false);
+      return { text: async () => JSON.stringify({ Status: "SUCCESS", EncryptData: cipher, HashData: hash }) };
+    },
+  });
+  assert.equal(called, 1);
+  assert.equal(shipped.logisticsTradeNo, "LG1");
+  assert.equal(shipped.logisticsNo, "CODE1");
+  const again = await createShipmentOnce({
+    order: { logistics_trade_no: "LG1", logistics_trade_type: "1" },
+    env,
+    repo: {},
+    fetchImpl: async () => { throw new Error("duplicate shipment"); },
+  });
+  assert.equal(again.duplicate, true);
+  const unpaidCard = await createShipmentOnce({
+    order: { logistics_trade_type: "3", payment_status: "unpaid", merchant_trade_no: "SP2" },
+    env,
+    repo: {},
+    fetchImpl: async () => { throw new Error("card unpaid"); },
+  });
+  assert.equal(unpaidCard.reason, "UNPAID");
 });
 
 test("encrypt round-trip keeps unicode", async () => {

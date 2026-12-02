@@ -69,16 +69,34 @@
         const map = await invoke({ action: "store-map", merchantTradeNo: created.merchant_trade_no });
         postForm(map.action, map.fields);
       });
-      const payButton = document.createElement("button");
-      payButton.type = "button";
-      payButton.className = "good-btn good-btn-primary";
-      payButton.textContent = "到藍新 Sandbox 信用卡付款";
-      payButton.addEventListener("click", async () => {
-        const mpg = await invoke({ action: "mpg", merchantTradeNo: created.merchant_trade_no });
-        postForm(mpg.gateway, mpg.fields);
-      });
-      next.append(storeButton, payButton);
-      alertBox(`待付款訂單 ${created.order_no}，伺服器金額 NT$ ${created.total_amount}。選完門市後才會出現可付款的簽章。發票維持待處理。`);
+      next.append(storeButton);
+      if (data.paymentPath === "cvs_cod") {
+        const codButton = document.createElement("button");
+        codButton.type = "button";
+        codButton.className = "good-btn good-btn-primary";
+        codButton.textContent = "建立取貨付款寄件";
+        codButton.addEventListener("click", async () => {
+          try {
+            const shipment = await invoke({ action: "cod-shipment", merchantTradeNo: created.merchant_trade_no });
+            alertBox(`寄件已建立。待取貨付款，取貨完成前不算已收款。寄件代碼 ${shipment.logisticsNo || shipment.logistics_no || "尚未回傳"}。請到藍新物流中心列印寄貨單。發票維持待處理。`);
+          } catch (error) {
+            alertBox(error?.message || "寄件尚未建立。這筆訂單仍未收款。");
+          }
+        });
+        next.append(codButton);
+        alertBox(`待取貨付款訂單 ${created.order_no}，伺服器金額 NT$ ${created.total_amount}。先選門市，再建立寄件。取貨完成前不算已收款。`);
+      } else {
+        const payButton = document.createElement("button");
+        payButton.type = "button";
+        payButton.className = "good-btn good-btn-primary";
+        payButton.textContent = "到藍新 Sandbox 信用卡付款";
+        payButton.addEventListener("click", async () => {
+          const mpg = await invoke({ action: "mpg", merchantTradeNo: created.merchant_trade_no });
+          postForm(mpg.gateway, mpg.fields);
+        });
+        next.append(payButton);
+        alertBox(`待付款訂單 ${created.order_no}，伺服器金額 NT$ ${created.total_amount}。選完門市後才會出現可付款的簽章。發票維持待處理。`);
+      }
     } catch (error) {
       alertBox(error?.message || "結帳失敗");
     }
@@ -108,13 +126,17 @@
         .eq("merchant_trade_no", merchantTradeNo)
         .maybeSingle();
       const paid = data?.payment_status === "paid" || data?.payment_status === "cod_collected";
-      const paymentLabel = data?.payment_status === "unpaid"
-        ? "付款結果確認中，尚未收到藍新通知"
-        : (data?.payment_status || "");
+      const paymentLabels = {
+        unpaid: "付款結果確認中，尚未收到藍新通知",
+        paid: "已付款",
+        cod_awaiting_pickup: "待取貨付款（尚未取貨，不算已收款）",
+        cod_collected: "已取貨收款",
+      };
+      const paymentLabel = paymentLabels[data?.payment_status] || data?.payment_status || "";
       list.innerHTML = data
         ? `<dt>訂單</dt><dd>${escapeHtml(data.order_no || "")}</dd><dt>付款</dt><dd>${escapeHtml(paymentLabel)}</dd><dt>物流</dt><dd>${escapeHtml(data.logistics_status || "尚未建立寄件")}</dd><dt>門市</dt><dd>${escapeHtml(data.pickup_store_name || "尚未選擇")}</dd><dt>寄件代碼</dt><dd>${escapeHtml(data.logistics_no || "尚未取得")}</dd><dt>發票</dt><dd>發票待處理</dd>`
         : "<dt>狀態</dt><dd>還沒有讀到你的訂單。這不代表付款成功。</dd>";
-      const settled = paid || ["failed", "cancelled", "expired"].includes(data?.payment_status);
+      const settled = paid || ["failed", "cancelled", "expired", "cod_awaiting_pickup"].includes(data?.payment_status);
       if (!settled && Date.now() - started < 60000) setTimeout(tick, 2000);
     }
     tick();

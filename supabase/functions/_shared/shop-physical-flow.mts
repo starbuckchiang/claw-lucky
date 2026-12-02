@@ -145,6 +145,38 @@ export async function applyMpgNotify(input: {
   return { status: 200, body: { ok: true, data: { paymentStatus: applied.payment_status, duplicate: Boolean(applied.duplicate) } } };
 }
 
+export async function createCodShipment(input: {
+  userId: string;
+  merchantTradeNo: string;
+  env: Record<string, string | undefined>;
+  repo: Repo;
+  fetchImpl?: typeof fetch;
+  now?: number;
+}) {
+  const config = readSandboxConfig(input.env);
+  const cod = codAvailable(config);
+  if (!config.ok || !config.hosts) return fail(503, "SANDBOX_NOT_CONFIGURED", "Sandbox NewebPay is not configured.", { missing: config.missing });
+  if (!cod.ok) return fail(409, "COD_UNAVAILABLE", cod.reason);
+  const order = await input.repo.getOwnOrder(input.userId, input.merchantTradeNo);
+  if (!order) return fail(404, "NOT_FOUND", "找不到這筆訂單。");
+  if (String(order.logistics_trade_type) !== "1" || order.payment_method !== "CVS_COD") {
+    return fail(409, "NOT_COD", "這筆不是超商取貨付款訂單。");
+  }
+  if (order.logistics_trade_no) {
+    return {
+      status: 200,
+      body: { ok: true, data: { duplicate: true, logisticsTradeNo: order.logistics_trade_no, logisticsNo: order.logistics_no || "" } },
+    };
+  }
+  if (!order.pickup_store_id) return fail(409, "STORE_REQUIRED", "請先從藍新門市地圖選取門市。");
+  if (order.payment_status !== "unpaid") return fail(409, "NOT_PAYABLE", "這筆取貨付款訂單不能再建立寄件。");
+  const created = await createShipmentOnce({ order, env: input.env, repo: input.repo, fetchImpl: input.fetchImpl, now: input.now });
+  if (created && created.created === false) {
+    return fail(502, String(created.reason || "SHIPMENT_FAILED"), "取貨付款寄件尚未建立。這筆訂單仍未收款。");
+  }
+  return { status: 200, body: { ok: true, data: { ...created, invoiceStatus: "發票待處理", paymentStatus: "cod_awaiting_pickup" } } };
+}
+
 export async function createShipmentOnce(input: {
   order: Record<string, unknown>;
   env: Record<string, string | undefined>;
