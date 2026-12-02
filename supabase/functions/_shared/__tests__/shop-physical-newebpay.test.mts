@@ -10,8 +10,10 @@ import {
   decideShopMpg,
   decryptHex,
   encryptHex,
+  normalizeShopPublicOrigin,
   readSandboxConfig,
   resolveShopHosts,
+  shopPublicPage,
   tradeSha,
 } from "../shop-physical-newebpay.mts";
 import { createCodShipment, createPhysicalCheckout, createShipmentOnce, returnRedirect } from "../shop-physical-flow.mts";
@@ -202,6 +204,55 @@ test("cash on delivery shipment uses TradeType 1 and does not collect payment by
     fetchImpl: async () => { throw new Error("card unpaid"); },
   });
   assert.equal(unpaidCard.reason, "UNPAID");
+});
+
+test("public site base keeps a GitHub Pages path and rejects unsafe values", () => {
+  const sandboxEnv = {
+    NEWEBPAY_ENV: "sandbox",
+    NEWEBPAY_MERCHANT_ID: "MS1",
+    NEWEBPAY_HASH_KEY: key,
+    NEWEBPAY_HASH_IV: iv,
+  };
+  const pages = returnRedirect({
+    ...sandboxEnv,
+    SHOP_PUBLIC_ORIGIN: "https://starbuckchiang.github.io/claw-lucky/",
+  }, "SP_1");
+  assert.equal(pages, "https://starbuckchiang.github.io/claw-lucky/shop_pay_return.html?merchantTradeNo=SP_1");
+  const root = returnRedirect({
+    ...sandboxEnv,
+    SHOP_PUBLIC_ORIGIN: "https://example.test",
+  }, "SP1");
+  assert.equal(root, "https://example.test/shop_pay_return.html?merchantTradeNo=SP1");
+  assert.equal(normalizeShopPublicOrigin("https://example.test/"), "https://example.test");
+  assert.equal(returnRedirect({
+    ...sandboxEnv,
+    SHOP_PUBLIC_ORIGIN: "http://127.0.0.1:8765/",
+  }, "SP1"), "http://127.0.0.1:8765/shop_pay_return.html?merchantTradeNo=SP1");
+  const encoded = shopPublicPage(
+    "https://starbuckchiang.github.io/claw-lucky",
+    "shop_pay_return.html",
+    { merchantTradeNo: "A B&C" },
+  );
+  const parsed = new URL(encoded || "http://invalid.test/");
+  assert.equal(parsed.searchParams.get("merchantTradeNo"), "A B&C");
+  assert.equal((encoded || "").includes("A B&C"), false);
+  for (const bad of [
+    "https://starbuckchiang.github.io/claw-lucky?next=https://evil.test",
+    "https://starbuckchiang.github.io/claw-lucky#hash",
+    "https://user:pass@starbuckchiang.github.io/claw-lucky",
+    "http://starbuckchiang.github.io/claw-lucky",
+    "https://starbuckchiang.github.io/claw-lucky/../secret",
+    "https://starbuckchiang.github.io/claw-lucky/%2e%2e/secret",
+  ]) {
+    const config = readSandboxConfig({ ...sandboxEnv, SHOP_PUBLIC_ORIGIN: bad });
+    assert.equal(config.ok, false, bad);
+    assert.equal(config.missing.includes("SHOP_PUBLIC_ORIGIN"), true, bad);
+    assert.equal(returnRedirect({ ...sandboxEnv, SHOP_PUBLIC_ORIGIN: bad }, "SP1"), null, bad);
+  }
+  assert.equal(returnRedirect({
+    ...sandboxEnv,
+    SHOP_PUBLIC_ORIGIN: "https://starbuckchiang.github.io/claw-lucky",
+  }, "https://evil.test"), null);
 });
 
 test("encrypt round-trip keeps unicode", async () => {

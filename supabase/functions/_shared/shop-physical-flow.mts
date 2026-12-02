@@ -11,6 +11,7 @@ import {
   publicOrderView,
   readSandboxConfig,
   resolveShopHosts,
+  shopPublicPage,
 } from "./shop-physical-newebpay.mts";
 
 // deno-lint-ignore no-explicit-any
@@ -296,9 +297,15 @@ export async function applyLogisticsNotify(input: {
   return { status: 200, body: { ok: true, data: applied } };
 }
 
-export function returnRedirect(env: Record<string, string | undefined>, merchantTradeNo: string): string | null {
+const RETURN_PAGES = new Set(["shop_pay_return.html", "shop_pay_checkout.html"]);
+
+export function returnRedirect(
+  env: Record<string, string | undefined>,
+  merchantTradeNo: string,
+  page = "shop_pay_return.html",
+): string | null {
   const config = readSandboxConfig(env);
-  if (!config.ok) return null;
+  if (!config.ok || !config.origin || !RETURN_PAGES.has(page)) return null;
   if (!/^[A-Za-z0-9_]{1,30}$/.test(merchantTradeNo)) return null;
-  return `${config.origin}/shop_pay_return.html?merchantTradeNo=${encodeURIComponent(merchantTradeNo)}`;
+  return shopPublicPage(config.origin, page, { merchantTradeNo });
 }

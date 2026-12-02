@@ -38,8 +38,7 @@ Deno.serve(async (req) => {
     p_ship_type: data.ShipType || "",
   });
   if (error) return new Response("門市尚未寫入訂單。", { status: 409 });
-  const location = returnRedirect(Deno.env.toObject(), data.MerchantOrderNo);
+  const location = returnRedirect(Deno.env.toObject(), data.MerchantOrderNo, "shop_pay_checkout.html");
   if (!location) return new Response("門市已核對，請回到結帳頁。", { status: 200 });
-  const next = location.replace("shop_pay_return.html", "shop_pay_checkout.html");
-  return new Response(null, { status: 303, headers: { Location: next } });
+  return new Response(null, { status: 303, headers: { Location: location } });
 });

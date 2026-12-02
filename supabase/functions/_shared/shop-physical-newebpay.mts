@@ -116,6 +116,49 @@ export async function tradeSha(cipher: string, hashKey: string, hashIV: string):
   return bytesToHex(digest).toUpperCase();
 }
 
+/**
+ * SHOP_PUBLIC_ORIGIN is the public site base URL. It may include a path,
+ * for example https://starbuckchiang.github.io/claw-lucky on GitHub Pages.
+ * It is not a CORS origin: Access-Control-Allow-Origin stays scheme, host,
+ * and port, and this value is never copied into that header. Return pages
+ * are built only from this configured base plus a fixed HTML file name.
+ */
+export function normalizeShopPublicOrigin(value: string): string | null {
+  const raw = String(value ?? "").trim();
+  if (!raw || /[\s\\]/.test(raw) || raw.includes("..") || /%2e/i.test(raw)) return null;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch (_error) {
+    return null;
+  }
+  if (url.username || url.password || url.search || url.hash) return null;
+  const localHttp = url.protocol === "http:" && (url.hostname === "localhost" || url.hostname === "127.0.0.1");
+  if (url.protocol !== "https:" && !localHttp) return null;
+  if (!/^[a-z0-9.-]+$/i.test(url.hostname)) return null;
+  const segments = url.pathname.split("/").filter((segment) => segment.length > 0);
+  if (segments.some((segment) => segment === "." || segment === ".." || !/^[A-Za-z0-9._~-]+$/.test(segment))) return null;
+  const port = url.port ? `:${url.port}` : "";
+  const path = segments.length ? `/${segments.join("/")}` : "";
+  return `${url.protocol}//${url.hostname}${port}${path}`;
+}
+
+export function shopPublicPage(base: string, page: string, params: Record<string, string> = {}): string | null {
+  const normalized = normalizeShopPublicOrigin(base);
+  if (!normalized || !/^[A-Za-z0-9_-]+\.html$/.test(page)) return null;
+  const directory = new URL(`${normalized}/`);
+  const next = new URL(page, directory);
+  const expected = `${directory.pathname}${page}`.replace(/\/{2,}/g, "/");
+  if (next.origin !== directory.origin || next.pathname !== expected || next.username || next.password) return null;
+  next.search = "";
+  next.hash = "";
+  for (const [key, param] of Object.entries(params)) {
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(key)) return null;
+    next.searchParams.append(key, param);
+  }
+  return next.toString();
+}
+
 export function readSandboxConfig(env: Record<string, string | undefined>) {
   const missing: string[] = [];
   if (String(env.NEWEBPAY_ENV || "").trim().toLowerCase() !== "sandbox") missing.push("NEWEBPAY_ENV");
@@ -126,10 +169,9 @@ export function readSandboxConfig(env: Record<string, string | undefined>) {
   const iv = String(env.NEWEBPAY_HASH_IV || "");
   if (key && key.length !== 32 && !missing.includes("NEWEBPAY_HASH_KEY")) missing.push("NEWEBPAY_HASH_KEY");
   if (iv && iv.length !== 16 && !missing.includes("NEWEBPAY_HASH_IV")) missing.push("NEWEBPAY_HASH_IV");
-  const origin = String(env.SHOP_PUBLIC_ORIGIN || "").replace(/\/$/, "");
-  if (origin && !/^https:\/\/[a-z0-9.-]+(?::\d+)?$/i.test(origin) && !/^http:\/\/(localhost|127\.0\.0\.1)(?::\d+)?$/i.test(origin)) {
-    missing.push("SHOP_PUBLIC_ORIGIN");
-  }
+  const suppliedOrigin = String(env.SHOP_PUBLIC_ORIGIN || "").trim();
+  const origin = normalizeShopPublicOrigin(suppliedOrigin) || "";
+  if (suppliedOrigin && !origin && !missing.includes("SHOP_PUBLIC_ORIGIN")) missing.push("SHOP_PUBLIC_ORIGIN");
   const hosts = resolveShopHosts(env.NEWEBPAY_ENV);
   if (!hosts && !missing.includes("NEWEBPAY_ENV")) missing.push("NEWEBPAY_ENV");
   const codFlag = String(env.NEWEBPAY_C2C_COD_ENABLED ?? "sandbox").trim().toLowerCase();
