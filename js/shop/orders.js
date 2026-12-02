@@ -30,6 +30,15 @@
     const totalAmount = formatPrice(order?.total_amount || 0);
     const totalItems = Number(order?.total_items || 0);
     const status = order?.status || "pending";
+    const paymentLabels = {
+      unpaid: "尚未付款",
+      paid: "已付款",
+      cod_awaiting_pickup: "待取貨付款",
+      cod_collected: "已取貨收款",
+      failed: "付款失敗",
+      cancelled: "已取消",
+      expired: "已逾時"
+    };
     const createdAt = formatDate(order?.created_at);
 
     return `
@@ -43,6 +52,13 @@
             <div>狀態：${escapeHtml(status)}</div>
             <div>總額：${escapeHtml(totalAmount)}</div>
             <div>共 ${totalItems} 件</div>
+            ${order?.fulfillment_channel === "physical_cvs" ? `
+              <div>付款：${escapeHtml(paymentLabels[order.payment_status] || order.payment_status || "尚未付款")}</div>
+              <div>門市：${escapeHtml(order.pickup_store_name || "尚未選擇")}</div>
+              <div>物流：${escapeHtml(order.logistics_status || "尚未建立寄件")}</div>
+              <div>寄件代碼：${escapeHtml(order.logistics_no || "尚未取得")}</div>
+              <div>發票：發票待處理</div>
+            ` : ""}
           </div>
         </div>
         <div class="orders-items" id="order-items-${escapeHtml(orderId)}"></div>

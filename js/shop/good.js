@@ -21,6 +21,11 @@
     return Boolean(window.ShopSim?.isActive?.());
   }
 
+  function isShopPay() {
+    if (isShopSim()) return false;
+    return new URLSearchParams(window.location.search).get("shopPay") === "1";
+  }
+
   function showSimBanner(extra) {
     const el = document.getElementById("shopSimBanner");
     const text = el?.querySelector("[data-sim-banner-text]");
@@ -104,13 +109,14 @@
     const price = formatPrice(product?.price ?? 0);
     const stock = Number(product?.stock ?? 0);
     const sim = isShopSim();
+    const pay = isShopPay();
 
     const stockText =
       stock > 0 ? `剩餘 ${stock} 件` : "已售完";
 
     const buttonText =
-      stock > 0 ? (sim ? "加入並結帳" : "查看商品") : "暫時售完";
-    const action = sim ? "sim-checkout" : "view-product";
+      stock > 0 ? (sim ? "加入並結帳" : pay ? "加入並到 Sandbox 結帳" : "查看商品") : "暫時售完";
+    const action = sim ? "sim-checkout" : pay ? "shop-pay" : "view-product";
     const detailHref = escapeHtml(`./product.html?id=${encodeURIComponent(rawId)}&shopSim=1`);
     const detailLink = sim && stock > 0
       ? `<a class="good-sim-detail" href="${detailHref}">商品詳情</a>`
@@ -224,6 +230,17 @@
       return;
     }
 
+    const payButton = event.target.closest("button[data-action='shop-pay'][data-product-id]");
+    if (payButton) {
+      event.preventDefault();
+      event.stopPropagation();
+      const productId = payButton.dataset.productId;
+      if (!productId) return;
+      sessionStorage.setItem("clawLucky.shopPay.product", productId);
+      window.location.assign(`./shop_pay_checkout.html?product=${encodeURIComponent(productId)}`);
+      return;
+    }
+
     const button = event.target.closest("button[data-action='view-product'][data-product-id]");
     if (!button) return;
 
@@ -259,6 +276,12 @@
       document.body.classList.add("page-ready");
       window.ShopSim?.activateFromUrl?.(window.location.search);
       if (isShopSim()) showSimBanner();
+      if (isShopPay()) {
+        const banner = document.getElementById("shopSimBanner");
+        const text = banner?.querySelector("[data-sim-banner-text]");
+        if (text) text.textContent = "藍新 Sandbox：需登入。可走信用卡預付或超商取貨付款。取貨付款要等藍新回報已取貨才算收款。不會開立發票。";
+        if (banner) banner.hidden = false;
+      }
 
       if (window.UserStore?.initUser) {
         const userInit = Promise.resolve()
@@ -266,7 +289,7 @@
           .catch((error) => {
             console.warn("[good] user init failed, continue loading products", error);
           });
-        if (isShopSim()) {
+        if (isShopSim() || isShopPay()) {
           userInit.catch(() => {});
         } else {
           await userInit;

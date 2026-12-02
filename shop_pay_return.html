@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lucky Shop｜付款狀態</title>
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/shop/good.css?v=20260706" />
+  <link rel="stylesheet" href="./css/shop/shop-sim.css?v=20261127-1" />
+</head>
+<body class="shop-sim-page">
+  <main class="good-page">
+    <section class="good-section">
+      <h1 class="good-section-title">訂單狀態</h1>
+      <p class="shop-sim-warning">回到這個頁面不代表已付款。狀態只會在藍新通知通過驗簽後改變。</p>
+      <dl class="shop-sim-kv" id="shopPayStatus"></dl>
+      <p><a class="good-btn good-btn-primary" href="./orders.html">查看我的訂單</a></p>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js?v=20260710-3"></script>
+  <script src="./js/user.js?v=20260710-2"></script>
+  <script src="./js/shop/shop-pay.js?v=20261202-2"></script>
+</body>
+</html>
