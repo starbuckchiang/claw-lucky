@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lucky Shop｜藍新 Sandbox 結帳</title>
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/shop/good.css?v=20260706" />
+  <link rel="stylesheet" href="./css/shop/shop-sim.css?v=20261127-1" />
+</head>
+<body class="shop-sim-page">
+  <main class="good-page">
+    <header class="good-nav">
+      <div class="good-logo">Lucky Shop</div>
+      <nav class="good-nav-links"><a href="./good.html?shopPay=1">回商城</a></nav>
+    </header>
+    <div class="shop-sim-banner">
+      <p>藍新 Sandbox。金額由伺服器依商品資料重算。這個頁面不會把瀏覽器看到的成功當成已付款，也不會開立發票。</p>
+    </div>
+    <section class="good-section">
+      <h1 class="good-section-title">實體商品結帳</h1>
+      <p id="shopPayAlert" class="shop-sim-alert" role="alert" hidden></p>
+      <form id="shopPayForm" class="shop-sim-form" autocomplete="off">
+        <label class="shop-sim-field"><span>收件人</span><input name="recipientName" required maxlength="20" value="測試人員" /></label>
+        <label class="shop-sim-field"><span>手機</span><input name="recipientPhone" required pattern="09[0-9]{8}" value="0912000000" /></label>
+        <label class="shop-sim-field"><span>電子郵件</span><input name="recipientEmail" type="email" required value="shop-sim@example.com" /></label>
+        <label class="shop-sim-field"><span>超商種類</span>
+          <select name="shipType">
+            <option value="1">7-ELEVEN</option>
+            <option value="2">全家</option>
+            <option value="3">萊爾富</option>
+            <option value="4">OK mart</option>
+          </select>
+        </label>
+        <fieldset>
+          <legend>付款方式</legend>
+          <label class="shop-sim-choice"><input type="radio" name="paymentPath" value="card_cvs_nopay" checked /><span>信用卡一次付清＋超商取貨不付款</span></label>
+          <label class="shop-sim-choice"><input type="radio" name="paymentPath" value="cvs_cod" disabled /><span>超商取貨付款（尚未開放：商店啟用狀態與 Sandbox 貨態都還沒驗證）</span></label>
+        </fieldset>
+        <button class="good-btn good-btn-primary" type="submit">建立待付款訂單</button>
+      </form>
+      <div id="shopPayNext" class="shop-sim-actions" hidden></div>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js?v=20260710-3"></script>
+  <script src="./js/user.js?v=20260710-2"></script>
+  <script src="./js/shop/shop-api.js?v=20260817-1"></script>
+  <script src="./js/shop/shop-pay.js?v=20261202-1"></script>
+</body>
+</html>

@@ -43,6 +43,13 @@
             <div>狀態：${escapeHtml(status)}</div>
             <div>總額：${escapeHtml(totalAmount)}</div>
             <div>共 ${totalItems} 件</div>
+            ${order?.fulfillment_channel === "physical_cvs" ? `
+              <div>付款：${escapeHtml(order.payment_status || "unpaid")}</div>
+              <div>門市：${escapeHtml(order.pickup_store_name || "尚未選擇")}</div>
+              <div>物流：${escapeHtml(order.logistics_status || "尚未建立寄件")}</div>
+              <div>寄件代碼：${escapeHtml(order.logistics_no || "尚未取得")}</div>
+              <div>發票：發票待處理</div>
+            ` : ""}
           </div>
         </div>
         <div class="orders-items" id="order-items-${escapeHtml(orderId)}"></div>

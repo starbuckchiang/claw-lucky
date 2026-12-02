@@ -9,6 +9,20 @@ verify_jwt = false
 [functions.paypal-subscription]
 verify_jwt = true
 
+# NewebPay server and browser posts cannot send a Supabase JWT.
+# Signature checks stay inside each function. Day 2 does not deploy these.
+[functions.shop-newebpay-mpg-notify]
+verify_jwt = false
+
+[functions.shop-newebpay-mpg-return]
+verify_jwt = false
+
+[functions.shop-newebpay-logistics-notify]
+verify_jwt = false
+
+[functions.shop-newebpay-store-return]
+verify_jwt = false
+
 # PROD-RELEASE-DAY3C follow-up: make the Auth Email Template for the
 # existing Anonymous-Upgrade OTP flow (authClient.updateUser({email}) ->
 # GoTrue "email_change" type) a REPEATABLE, version-controlled deployment
