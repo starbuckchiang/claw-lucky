@@ -49,15 +49,28 @@
     form.submit();
   }
 
+  function isCartCheckoutSource(search) {
+    return new URLSearchParams(search).get("source") === "cart";
+  }
+
+  function productIdForDirectBuy(search, sessionProduct) {
+    if (isCartCheckoutSource(search)) return "";
+    const params = new URLSearchParams(search);
+    return String(params.get("product") || sessionProduct || "").trim();
+  }
+
   async function startCheckout(event) {
     event.preventDefault();
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form).entries());
     alertBox("");
     try {
-      const productId = new URLSearchParams(location.search).get("product")
-        || sessionStorage.getItem("clawLucky.shopPay.product");
-      if (productId) {
+      const fromCart = isCartCheckoutSource(location.search);
+      const productId = productIdForDirectBuy(
+        location.search,
+        fromCart ? "" : sessionStorage.getItem("clawLucky.shopPay.product")
+      );
+      if (!fromCart && productId) {
         if (!window.ShopApi?.addToCart) throw new Error("購物車服務尚未載入");
         await window.ShopApi.addToCart(productId, 1);
       }
@@ -143,6 +156,12 @@
     }
     tick();
   }
+
+  window.ShopPaySource = {
+    isCartCheckoutSource,
+    productIdForDirectBuy,
+    startCheckout
+  };
 
   document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("shopPayForm")?.addEventListener("submit", startCheckout);
