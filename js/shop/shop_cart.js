@@ -45,7 +45,7 @@
     const checkoutBtn = document.querySelector(".shop-cart-submit");
     if (checkoutBtn) {
       checkoutBtn.disabled = true;
-      checkoutBtn.textContent = "建立訂單中...";
+      checkoutBtn.textContent = "前往結帳...";
     }
 
     // P-AUTH-05B-2B: generated/reused ONCE per checkout attempt, BEFORE
@@ -53,28 +53,18 @@
     const idempotencyKey = getOrCreateCheckoutIdempotencyKey();
 
     try {
-      if (!window.ShopApi?.checkoutCart) {
-        throw new Error("ShopApi.checkoutCart 尚未載入");
-      }
-
       if (window.UserStore?.initUser) {
         await window.UserStore.initUser();
       }
 
-      // P-AUTH-05B-2B: the ENTIRE checkout transaction (re-verify price/
-      // stock/enabled, create orders + order_items with a server-decided
-      // snapshot, decrement stock, clear the cart) now happens atomically
-      // server-side via `shop-ops/checkout` — this page no longer reads
-      // or sends any price/subtotal/total/owner id itself.
-      const order = await window.ShopApi.checkoutCart({ idempotencyKey });
-
-      // No payment integration exists yet — the order is always created
-      // as 'pending'/'draft'/'awaiting_payment' server-side. This page
-      // never claims "payment succeeded" itself.
-      pendingCheckoutIdempotencyKey = null;
-      cartItems = [];
-      renderCart();
-      window.location.assign(`./luck_complete.html?order_id=${encodeURIComponent(order.order_id)}`);
+      // Do not call checkoutCart. That path creates an unpaid pending
+      // order and decrements stock without NewebPay.
+      pendingCheckoutIdempotencyKey = idempotencyKey;
+      const productId = String(cartItems[0]?.product_id || cartItems[0]?.product?.id || "").trim();
+      const payUrl = productId
+        ? `./shop_pay_checkout.html?product=${encodeURIComponent(productId)}`
+        : "./shop_pay_checkout.html";
+      window.location.assign(payUrl);
     } catch (error) {
       console.error("[shop cart] checkout failed", error);
       window.alert(`帶回好運失敗：${error?.message || "請稍後再試"}`);
@@ -91,7 +81,7 @@
 
       if (checkoutBtn) {
         checkoutBtn.disabled = false;
-        checkoutBtn.textContent = "🍀 帶回好運";
+        checkoutBtn.textContent = "前往結帳";
       }
     }
   }

@@ -57,14 +57,24 @@
         throw new Error("找不到使用者資料");
       }
 
-      const { data: order, error: orderError } = await window.supabaseClient
+      let orderQuery = await window.supabaseClient
         .from("orders")
-        .select("id,order_no,user_id,total_amount,total_items,status,created_at")
+        .select("id,order_no,user_id,total_amount,total_items,status,payment_status,merchant_trade_no,provider_trade_no,paid_at,created_at")
         .eq("id", orderId)
         .eq("user_id", userId)
         .maybeSingle();
 
-      if (orderError) throw orderError;
+      if (orderQuery.error) {
+        orderQuery = await window.supabaseClient
+          .from("orders")
+          .select("id,order_no,user_id,total_amount,total_items,status,created_at")
+          .eq("id", orderId)
+          .eq("user_id", userId)
+          .maybeSingle();
+      }
+
+      if (orderQuery.error) throw orderQuery.error;
+      const order = orderQuery.data;
 
       if (!order) {
         if (itemsEl) {
@@ -74,6 +84,34 @@
         if (countEl) countEl.textContent = "0 件商品";
         if (orderNoEl) orderNoEl.textContent = "訂單編號：—";
         return;
+      }
+
+      const payment = String(order.payment_status || "");
+      const hasNewebpay = Boolean(String(order.merchant_trade_no || "").trim() || String(order.provider_trade_no || "").trim());
+      const hasPaidAt = Boolean(order.paid_at);
+      const paid = (payment === "paid" || payment === "cod_collected") && (hasNewebpay || hasPaidAt);
+      const kicker = document.querySelector(".product-kicker");
+      const title = document.querySelector(".product-title");
+      const desc = document.querySelector(".product-desc");
+      const homeBtn = document.querySelector(".product-btn-primary");
+      if (!paid) {
+        document.title = "Lucky Shop｜尚未付款";
+        if (kicker) kicker.textContent = "尚未付款";
+        if (title) title.textContent = "這筆訂單還沒付款";
+        if (desc) desc.textContent = "pending、未付款或沒有藍新交易紀錄，不能顯示已送達。請用信用卡一次付清完成付款。";
+        if (homeBtn) {
+          homeBtn.textContent = "前往結帳";
+          homeBtn.setAttribute("href", "./shop_pay_checkout.html");
+        }
+      } else {
+        document.title = "Lucky Shop｜好運已送達";
+        if (kicker) kicker.textContent = "🍀 好運已送達";
+        if (title) title.textContent = "🍀 好運已送達！";
+        if (desc) desc.textContent = "伺服器已確認付款完成。這次帶回的商品已經整理好了，祝你有好運連連。";
+        if (homeBtn) {
+          homeBtn.textContent = "回首頁";
+          homeBtn.setAttribute("href", "./good.html");
+        }
       }
 
       if (orderNoEl) {

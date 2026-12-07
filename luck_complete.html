@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lucky Shop｜好運已送達</title>
+  <title>Lucky Shop｜確認付款</title>
   <link rel="stylesheet" href="./css/base.css" />
   <link rel="stylesheet" href="./css/shop/product.css?v=20260708" />
 </head>
@@ -15,9 +15,9 @@
 
     <section class="product-hero">
       <div class="product-info">
-        <div class="product-kicker">🍀 好運已送達</div>
-        <h1 class="product-title">🍀 好運已送達！</h1>
-        <p class="product-desc">這次帶回的商品已經整理好了，祝你有好運連連。</p>
+        <div class="product-kicker">確認付款</div>
+        <h1 class="product-title">正在確認這筆訂單</h1>
+        <p class="product-desc">只有伺服器確認已付款後，才會顯示送達。pending 或未付款不會當成已完成。</p>
 
         <div class="product-price-row">
           <strong class="product-price" id="completeOrderNo">訂單編號：—</strong>
@@ -29,7 +29,7 @@
         </div>
 
         <div class="product-actions">
-          <a class="product-btn product-btn-primary" href="./good.html">回首頁</a>
+          <a class="product-btn product-btn-primary" href="./shop_pay_checkout.html">前往結帳</a>
           <button class="product-btn product-btn-secondary" id="viewOrdersBtn" type="button">查看好運紀錄</button>
         </div>
       </div>
@@ -43,6 +43,6 @@
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
   <script src="./js/user.js?v=20260710-2"></script>
   <script src="./js/shop/shop-api.js?v=20260817-1"></script>
-  <script src="./js/shop/luck_complete.js?v=20260708"></script>
+  <script src="./js/shop/luck_complete.js?v=20261207-legacy-checkout"></script>
 </body>
 </html>
