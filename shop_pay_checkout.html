@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lucky Shop｜結帳</title>
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/shop/good.css?v=20260706" />
+  <link rel="stylesheet" href="./css/shop/shop-sim.css?v=20261127-1" />
+</head>
+<body class="shop-sim-page">
+  <main class="good-page">
+    <header class="good-nav">
+      <a class="good-logo" href="./good.html">Lucky Shop</a>
+      <nav class="good-nav-links">
+        <a href="./gacha.html">抽吉祥物</a>
+        <a href="./mascot-collection.html">收藏</a>
+        <a href="./gift.html">兌換</a>
+        <a href="./orders.html">查看我的訂單</a>
+      </nav>
+    </header>
+    <div class="shop-sim-banner">
+      <p>配送方式：將以郵局小包掛號寄送至你填寫的收件地址，確認付款完成後，安排3個工作天內寄出。</p>
+      <p>運費 NT$60，與商品金額一起計入結帳總額，你可以在商城右上角『查看我的訂單』查閱訂單詳情及出貨進度。</p>
+    </div>
+    <section class="good-section">
+      <h1 class="good-section-title">實體商品結帳</h1>
+      <form id="shopPayForm" class="shop-sim-form" autocomplete="off">
+        <label class="shop-sim-field"><span>收件人</span><input name="recipientName" required maxlength="20" /></label>
+        <label class="shop-sim-field"><span>手機</span><input name="recipientPhone" required pattern="09[0-9]{8}" /></label>
+        <label class="shop-sim-field"><span>電子郵件</span><input name="recipientEmail" type="email" required /></label>
+        <label class="shop-sim-field"><span>收件地址</span><input name="recipientAddress" required minlength="8" maxlength="120" placeholder="縣市、區、路街與門牌" /></label>
+        <fieldset>
+          <legend>付款方式</legend>
+          <label class="shop-sim-choice"><input type="radio" name="paymentPath" value="card_manual" checked /><span>信用卡一次付清，付款後人工寄件</span></label>
+        </fieldset>
+        <button class="good-btn good-btn-primary" type="submit">建立待付款訂單</button>
+      </form>
+      <p id="shopPayAlert" class="shop-sim-alert" role="alert" hidden></p>
+      <p id="shopPayLogin" hidden><a href="./subscription.html?entry=member">前往會員登入</a></p>
+      <div id="shopPayNext" class="shop-sim-actions shop-pay-next" hidden></div>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js?v=20260710-3"></script>
+  <script src="./js/user.js?v=20260710-2"></script>
+  <script src="./js/shop/shop-api.js?v=20260817-1"></script>
+  <script src="./js/shop/shop-pay.js?v=20261207-4"></script>
+</body>
+</html>

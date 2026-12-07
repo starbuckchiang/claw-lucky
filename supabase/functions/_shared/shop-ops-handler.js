@@ -53,7 +53,8 @@ const ERROR_HTTP_STATUS = Object.freeze({
   CART_UPDATE_FAILED: 502,
   CART_REMOVE_FAILED: 502,
   CART_CLEAR_FAILED: 502,
-  CHECKOUT_FAILED: 502
+  CHECKOUT_FAILED: 502,
+  PHYSICAL_CHECKOUT_REQUIRED: 409
 });
 
 function toHttpStatus(code) {
@@ -302,27 +303,16 @@ async function handleCheckoutRequest({ body, user, correlationId, deps = {} }) {
   const authError = requireAuthenticatedUser(user, correlationId);
   if (authError) return authError;
 
-  try {
-    const result = await deps.repository.checkoutCart({
-      userId: String(user.id),
-      idempotencyKey: body.idempotencyKey
-    });
-    return { statusCode: 200, correlationId, body: { ok: true, data: result } };
-  } catch (error) {
-    const reason = classifyCheckoutFailureReason(error);
-    safeLog("shop_ops_checkout_failed", correlationId, reason);
-
-    if (reason === "CART_EMPTY") {
-      return errorResponse(409, "CART_EMPTY", "好運籃還是空的，先把商品加入好運籃吧。", correlationId);
-    }
-    if (reason === "PRODUCT_NOT_FOUND") {
-      return errorResponse(404, "PRODUCT_NOT_FOUND", "好運籃內有商品已下架，請重新整理後再試一次。", correlationId);
-    }
-    if (reason === "OUT_OF_STOCK") {
-      return errorResponse(409, "OUT_OF_STOCK", "好運籃內有商品庫存不足，請調整數量後再試一次。", correlationId);
-    }
-    return errorResponse(502, "CHECKOUT_FAILED", "建立訂單失敗，請稍後再試一次。", correlationId, { retryable: true });
-  }
+  // Lucky Shop cart items are physical goods. The old checkout_cart path
+  // created unpaid pending orders and decremented stock. Card checkout is
+  // shop-physical / create_shop_manual_card_checkout only.
+  safeLog("shop_ops_checkout_blocked_legacy", correlationId, "PHYSICAL_CHECKOUT_REQUIRED");
+  return errorResponse(
+    409,
+    "PHYSICAL_CHECKOUT_REQUIRED",
+    "實體商品請改用信用卡一次付清結帳，這個入口不會建立訂單。",
+    correlationId
+  );
 }
 
 module.exports = {

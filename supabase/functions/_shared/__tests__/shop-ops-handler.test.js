@@ -234,56 +234,42 @@ test("validateCheckoutRequestShape: requires ONLY idempotencyKey", () => {
   assert.deepEqual(validateCheckoutRequestShape({ idempotencyKey: "k-1" }), []);
 });
 
-test("handleCheckoutRequest: forwards ONLY idempotencyKey + verified userId — no cart contents/prices/total from the caller", async () => {
+test("handleCheckoutRequest: rejects physical-goods pending checkout and never calls checkoutCart", async () => {
   const repository = createFakeRepository({
     checkoutCart: { data: { order_id: "o-1", order_no: "20260817-0001", total_amount: 500, total_items: 2, status: "pending", items: [] } }
   });
   const result = await handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser("real-user-id"), correlationId: "corr-1", deps: { repository } });
 
-  assert.equal(result.statusCode, 200);
-  assert.deepEqual(repository.calls.checkoutCart[0], { userId: "real-user-id", idempotencyKey: "k-1" });
-  assert.equal(result.body.data.status, "pending");
+  assert.equal(result.statusCode, 409);
+  assert.equal(result.body.error.code, "PHYSICAL_CHECKOUT_REQUIRED");
+  assert.equal(repository.calls.checkoutCart.length, 0);
+  assert.equal(totalCalls(repository), 0);
 });
 
-test("handleCheckoutRequest: never declares payment success — status is always whatever the server (pending) returned, this layer never rewrites it", async () => {
+test("handleCheckoutRequest: never returns a paid or pending order payload", async () => {
   const repository = createFakeRepository({
     checkoutCart: { data: { order_id: "o-1", status: "pending" } }
   });
   const result = await handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-1", deps: { repository } });
-  assert.equal(result.body.data.status, "pending");
-  assert.notEqual(result.body.data.status, "paid");
-  assert.notEqual(result.body.data.status, "completed");
-});
-
-test("handleCheckoutRequest: empty cart -> 409 CART_EMPTY, no partial order created (repository is the sole DB path and threw before returning)", async () => {
-  const repository = createFakeRepository({ checkoutCart: { error: new Error("checkout_cart: cart is empty (user=u-1)") } });
-  const result = await handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-1", deps: { repository } });
   assert.equal(result.statusCode, 409);
-  assert.equal(result.body.error.code, "CART_EMPTY");
+  assert.equal(result.body?.data, undefined);
+  assert.notEqual(result.body.error.code, "paid");
+  assert.equal(repository.calls.checkoutCart.length, 0);
 });
 
-test("handleCheckoutRequest: stale/disabled product in cart -> 404 PRODUCT_NOT_FOUND, whole checkout fails (no partial order)", async () => {
-  const repository = createFakeRepository({ checkoutCart: { error: new Error("checkout_cart: product p-1 not found or not enabled") } });
-  const result = await handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-1", deps: { repository } });
-  assert.equal(result.statusCode, 404);
-  assert.equal(result.body.error.code, "PRODUCT_NOT_FOUND");
-});
-
-test("handleCheckoutRequest: insufficient stock -> 409 OUT_OF_STOCK, whole checkout fails", async () => {
-  const repository = createFakeRepository({ checkoutCart: { error: new Error("checkout_cart: insufficient stock for product p-1") } });
-  const result = await handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-1", deps: { repository } });
-  assert.equal(result.statusCode, 409);
-  assert.equal(result.body.error.code, "OUT_OF_STOCK");
-});
-
-test("handleCheckoutRequest: generic RPC failure marks retryable:true; business rejections mark retryable:false", async () => {
-  const genericRepository = createFakeRepository({ checkoutCart: { error: new Error("fetch failed") } });
-  const genericResult = await handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-1", deps: { repository: genericRepository } });
-  assert.equal(genericResult.body.error.retryable, true);
-
-  const emptyRepository = createFakeRepository({ checkoutCart: { error: new Error("checkout_cart: cart is empty (user=u-1)") } });
-  const emptyResult = await handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-2", deps: { repository: emptyRepository } });
-  assert.equal(emptyResult.body.error.retryable, false);
+test("handleCheckoutRequest: empty cart, missing product, or out of stock still cannot create a pending order", async () => {
+  for (const error of [
+    new Error("checkout_cart: cart is empty (user=u-1)"),
+    new Error("checkout_cart: product p-1 not found or not enabled"),
+    new Error("checkout_cart: insufficient stock for product p-1"),
+    new Error("fetch failed")
+  ]) {
+    const repository = createFakeRepository({ checkoutCart: { error } });
+    const result = await handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-1", deps: { repository } });
+    assert.equal(result.statusCode, 409);
+    assert.equal(result.body.error.code, "PHYSICAL_CHECKOUT_REQUIRED");
+    assert.equal(repository.calls.checkoutCart.length, 0);
+  }
 });
 
 test("classifyCheckoutFailureReason: cross-user idempotency replay and internal data-inconsistency both collapse to UNKNOWN, never distinguished from a random unexpected error", () => {
@@ -292,210 +278,20 @@ test("classifyCheckoutFailureReason: cross-user idempotency replay and internal 
   assert.equal(classifyCheckoutFailureReason(new Error("totally different unexpected error")), "UNKNOWN");
 });
 
-// --- Idempotency: duplicate click / lost-response retry / concurrency ---
-//
-// STATEFUL fake repository modeling checkout_cart's own DB-level
-// idempotency (same idempotencyKey only "applies" once, returns the SAME
-// cached order on any resend) — proves the HANDLER forwards results
-// faithfully without adding its own double-execution, for sequential
-// resend (simulating a lost response) AND real concurrent duplicate
-// requests (Promise.all, simulating a double-click). Cannot prove real
-// Postgres FOR UPDATE/MVCC concurrency — that is a 05C Staging Gate
-// concern (see review-auth-05B-2B.md).
-function createStatefulCheckoutRepository() {
-  let appliedCount = 0;
-  const cachedByKey = new Map();
-  return {
-    get appliedCount() { return appliedCount; },
-    async checkoutCart({ idempotencyKey }) {
-      if (cachedByKey.has(idempotencyKey)) return cachedByKey.get(idempotencyKey);
-      appliedCount += 1;
-      const result = { order_id: `o-${appliedCount}`, total_amount: 500, status: "pending", items: [] };
-      cachedByKey.set(idempotencyKey, result);
-      return result;
-    }
-  };
-}
-
-test("handleCheckoutRequest: sequential resend with the SAME idempotencyKey (simulating a lost response, retried) creates exactly ONE order", async () => {
-  const repository = createStatefulCheckoutRepository();
-  const first = await handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-1", deps: { repository } });
-  const second = await handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-2", deps: { repository } });
-
-  assert.equal(first.statusCode, 200);
-  assert.equal(second.statusCode, 200);
-  assert.deepEqual(first.body.data, second.body.data);
-  assert.equal(repository.appliedCount, 1);
-});
-
-test("handleCheckoutRequest: real concurrent double-click (SAME idempotencyKey, Promise.all) creates exactly ONE order", async () => {
-  const repository = createStatefulCheckoutRepository();
-  const [first, second, third] = await Promise.all([
+test("handleCheckoutRequest: concurrent duplicate clicks still never call checkoutCart", async () => {
+  const repository = createFakeRepository({
+    checkoutCart: { data: { order_id: "o-1", status: "pending" } }
+  });
+  const results = await Promise.all([
     handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-1", deps: { repository } }),
     handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-2", deps: { repository } }),
-    handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-3", deps: { repository } })
+    handleCheckoutRequest({ body: { idempotencyKey: "k-2" }, user: authenticatedUser(), correlationId: "corr-3", deps: { repository } })
   ]);
-
-  for (const result of [first, second, third]) {
-    assert.equal(result.statusCode, 200);
-  }
-  assert.equal(repository.appliedCount, 1);
-});
-
-test("handleCheckoutRequest: DIFFERENT idempotencyKeys are two distinct, independently-applied checkout intents", async () => {
-  const repository = createStatefulCheckoutRepository();
-  const first = await handleCheckoutRequest({ body: { idempotencyKey: "k-1" }, user: authenticatedUser(), correlationId: "corr-1", deps: { repository } });
-  const second = await handleCheckoutRequest({ body: { idempotencyKey: "k-2" }, user: authenticatedUser(), correlationId: "corr-2", deps: { repository } });
-
-  assert.notDeepEqual(first.body.data, second.body.data);
-  assert.equal(repository.appliedCount, 2);
-});
-
-// --- P-AUTH-05B-2B.1 Hotfix: claim-then-lock race simulation ---
-//
-// LABEL: SIMULATED — this fake models the CONTRACT the real
-// `checkout_cart()` SQL (20260817000500_shop_checkout_atomic_claim_fix.sql)
-// must satisfy (a second concurrent same-key call WAITS for the first to
-// settle, then either reads its committed result or safely takes over
-// after a rollback), using a JS promise-based mutex + an artificial
-// `setTimeout(0)` yield point to force real interleaving under
-// `Promise.all`. It does NOT execute any SQL and is NOT proof of real
-// Postgres `INSERT ... ON CONFLICT` / `FOR UPDATE` behavior — that is a
-// STATIC PASS at the migration-text level only (see
-// `shop-checkout-atomic-claim-fix-shape.test.js`) plus an explicit RUNTIME
-// NOT RUN item requiring a real 05C staging run (see
-// `scripts/verify-checkout-concurrency-staging.js`).
-function createClaimLockCheckoutRepository({ firstAttemptShouldFail = false } = {}) {
-  const locks = new Map(); // idempotencyKey -> Promise that settles when the current holder finishes
-  const completed = new Map(); // idempotencyKey -> { userId, result }
-  let appliedCount = 0;
-  let attemptCount = 0;
-
-  return {
-    get appliedCount() { return appliedCount; },
-    async checkoutCart({ userId, idempotencyKey }) {
-      // Mirrors "INSERT ... ON CONFLICT DO NOTHING" + "SELECT ... FOR
-      // UPDATE" waiting for any other in-flight holder of the SAME key.
-      while (locks.has(idempotencyKey)) {
-        await locks.get(idempotencyKey);
-      }
-
-      const cached = completed.get(idempotencyKey);
-      if (cached) {
-        // Identity check ALWAYS applied to a completed claim, mirroring
-        // the migration's unconditional ownership check.
-        if (cached.userId !== userId) {
-          throw new Error("checkout_cart: idempotency key does not belong to this user");
-        }
-        return cached.result;
-      }
-
-      attemptCount += 1;
-      const isFirstAttempt = attemptCount === 1;
-      let settle;
-      const lockPromise = new Promise((resolve) => { settle = resolve; });
-      locks.set(idempotencyKey, lockPromise);
-
-      try {
-        await new Promise((resolve) => setTimeout(resolve, 0)); // force real interleaving
-
-        if (isFirstAttempt && firstAttemptShouldFail) {
-          // Mirrors a transaction ROLLBACK: nothing is cached, the claim
-          // row itself is gone (never committed) — a following attempt
-          // with the SAME key can freely become the new claimant.
-          throw new Error(`checkout_cart: cart is empty (user=${userId})`);
-        }
-
-        appliedCount += 1;
-        const result = { order_id: `o-${appliedCount}`, total_amount: 500, status: "pending", items: [] };
-        completed.set(idempotencyKey, { userId, result });
-        return result;
-      } finally {
-        locks.delete(idempotencyKey);
-        settle();
-      }
-    }
-  };
-}
-
-test("[SIMULATED, not real Postgres] handleCheckoutRequest: TRUE concurrent (Promise.all) same-UID same-key checkout creates exactly ONE order, both responses return the SAME order_id", async () => {
-  const repository = createClaimLockCheckoutRepository();
-  const user = authenticatedUser("user-real-1");
-
-  const [first, second] = await Promise.all([
-    handleCheckoutRequest({ body: { idempotencyKey: "k-race" }, user, correlationId: "corr-1", deps: { repository } }),
-    handleCheckoutRequest({ body: { idempotencyKey: "k-race" }, user, correlationId: "corr-2", deps: { repository } })
-  ]);
-
-  assert.equal(first.statusCode, 200);
-  assert.equal(second.statusCode, 200);
-  assert.equal(first.body.data.order_id, second.body.data.order_id);
-  assert.deepEqual(first.body.data, second.body.data);
-  // Proxy for "stock only decremented once / order_items only created
-  // once": only ONE real order-creation attempt ever committed.
-  assert.equal(repository.appliedCount, 1);
-});
-
-test("[SIMULATED, not real Postgres] handleCheckoutRequest: three-way concurrent (Promise.all) same-UID same-key checkout still creates exactly ONE order", async () => {
-  const repository = createClaimLockCheckoutRepository();
-  const user = authenticatedUser("user-real-1");
-
-  const results = await Promise.all([
-    handleCheckoutRequest({ body: { idempotencyKey: "k-race-3" }, user, correlationId: "corr-1", deps: { repository } }),
-    handleCheckoutRequest({ body: { idempotencyKey: "k-race-3" }, user, correlationId: "corr-2", deps: { repository } }),
-    handleCheckoutRequest({ body: { idempotencyKey: "k-race-3" }, user, correlationId: "corr-3", deps: { repository } })
-  ]);
-
   for (const result of results) {
-    assert.equal(result.statusCode, 200);
-    assert.equal(result.body.data.order_id, results[0].body.data.order_id);
+    assert.equal(result.statusCode, 409);
+    assert.equal(result.body.error.code, "PHYSICAL_CHECKOUT_REQUIRED");
   }
-  assert.equal(repository.appliedCount, 1);
-});
-
-test("[SIMULATED, not real Postgres] handleCheckoutRequest: first attempt rolls back (cart empty) — second attempt with the SAME key safely takes over and succeeds, never returning a half-completed result", async () => {
-  const repository = createClaimLockCheckoutRepository({ firstAttemptShouldFail: true });
-  const user = authenticatedUser("user-real-1");
-
-  const first = await handleCheckoutRequest({ body: { idempotencyKey: "k-rollback" }, user, correlationId: "corr-1", deps: { repository } });
-  assert.equal(first.statusCode, 409);
-  assert.equal(first.body.error.code, "CART_EMPTY");
-
-  const second = await handleCheckoutRequest({ body: { idempotencyKey: "k-rollback" }, user, correlationId: "corr-2", deps: { repository } });
-  assert.equal(second.statusCode, 200);
-  assert.ok(second.body.data.order_id, "second attempt must return a full, real order — not a half-completed result");
-  assert.equal(repository.appliedCount, 1);
-});
-
-test("[SIMULATED, not real Postgres] handleCheckoutRequest: a resend of an ALREADY-COMPLETED key never re-runs the cart-empty check — CART_EMPTY can never overwrite/mask a completed result", async () => {
-  const repository = createClaimLockCheckoutRepository();
-  const user = authenticatedUser("user-real-1");
-
-  const first = await handleCheckoutRequest({ body: { idempotencyKey: "k-completed" }, user, correlationId: "corr-1", deps: { repository } });
-  assert.equal(first.statusCode, 200);
-
-  // A resend of the SAME already-completed key must return the cached
-  // order — never CART_EMPTY, even though (in a real DB) the cart is now
-  // genuinely empty after the first successful checkout cleared it.
-  const resend = await handleCheckoutRequest({ body: { idempotencyKey: "k-completed" }, user, correlationId: "corr-2", deps: { repository } });
-  assert.equal(resend.statusCode, 200);
-  assert.notEqual(resend.body?.error?.code, "CART_EMPTY");
-  assert.deepEqual(resend.body.data, first.body.data);
-  assert.equal(repository.appliedCount, 1);
-});
-
-test("[SIMULATED, not real Postgres] handleCheckoutRequest: a DIFFERENT UID reusing the SAME idempotency key never receives the first user's order — generic failure only, never a distinguishing message", async () => {
-  const repository = createClaimLockCheckoutRepository();
-  const userA = authenticatedUser("user-A");
-  const userB = authenticatedUser("user-B");
-
-  const first = await handleCheckoutRequest({ body: { idempotencyKey: "k-shared" }, user: userA, correlationId: "corr-1", deps: { repository } });
-  assert.equal(first.statusCode, 200);
-
-  const second = await handleCheckoutRequest({ body: { idempotencyKey: "k-shared" }, user: userB, correlationId: "corr-2", deps: { repository } });
-  assert.notEqual(second.statusCode, 200);
-  assert.equal(second.body.error.code, "CHECKOUT_FAILED");
-  assert.doesNotMatch(JSON.stringify(second.body), new RegExp(first.body.data.order_id));
+  assert.equal(repository.calls.checkoutCart.length, 0);
 });
 
 test("classifyCartAddFailureReason / classifyCartUpdateFailureReason: map known messages to a fixed allowlist", () => {
@@ -506,6 +302,7 @@ test("classifyCartAddFailureReason / classifyCartUpdateFailureReason: map known 
 });
 
 test("toHttpStatus: maps every known code, defaults unknown codes to 500", () => {
+  assert.equal(toHttpStatus("PHYSICAL_CHECKOUT_REQUIRED"), 409);
   assert.equal(toHttpStatus("OUT_OF_STOCK"), 409);
   assert.equal(toHttpStatus("PRODUCT_NOT_FOUND"), 404);
   assert.equal(toHttpStatus("UNAUTHORIZED"), 401);
