@@ -60,11 +60,7 @@
       // Do not call checkoutCart. That path creates an unpaid pending
       // order and decrements stock without NewebPay.
       pendingCheckoutIdempotencyKey = idempotencyKey;
-      const productId = String(cartItems[0]?.product_id || cartItems[0]?.product?.id || "").trim();
-      const payUrl = productId
-        ? `./shop_pay_checkout.html?product=${encodeURIComponent(productId)}`
-        : "./shop_pay_checkout.html";
-      window.location.assign(payUrl);
+      window.location.assign("./shop_pay_checkout.html?source=cart");
     } catch (error) {
       console.error("[shop cart] checkout failed", error);
       window.alert(`帶回好運失敗：${error?.message || "請稍後再試"}`);
