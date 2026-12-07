@@ -1,0 +1,151 @@
+(function () {
+  const SANDBOX_MPG = "https://ccore.newebpay.com/MPG/mpg_gateway";
+  const SANDBOX_LOGISTIC = "https://ccore.newebpay.com/API/Logistic/";
+
+  function alertBox(message) {
+    const el = document.getElementById("shopPayAlert");
+    if (!el) return;
+    el.hidden = !message;
+    el.textContent = message || "";
+  }
+
+  function safeMessage(error, fallback) {
+    const raw = String(error?.message || fallback || "結帳失敗");
+    return raw.replace(/[A-Fa-f0-9]{24,}/g, "[已隱藏]").slice(0, 180);
+  }
+
+  async function invoke(body) {
+    if (!window.supabaseClient?.functions?.invoke) throw new Error("登入元件尚未載入");
+    const { data, error } = await window.supabaseClient.functions.invoke("shop-physical", { body });
+    if (error) {
+      let message = "";
+      try {
+        const parsed = await error.context?.json?.();
+        message = parsed?.error?.message || "";
+      } catch (_parseError) {
+        message = "";
+      }
+      throw new Error(safeMessage({ message }, "結帳請求失敗。"));
+    }
+    if (!data?.ok) throw new Error(safeMessage({ message: data?.error?.message }, "結帳失敗"));
+    return data.data;
+  }
+
+  function postForm(action, fields) {
+    if (action !== SANDBOX_MPG && !action.startsWith(SANDBOX_LOGISTIC)) {
+      throw new Error("只允許送到藍新 Sandbox");
+    }
+    const form = document.createElement("form");
+    form.method = "post";
+    form.action = action;
+    Object.entries(fields).forEach(([name, value]) => {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = name;
+      input.value = value;
+      form.appendChild(input);
+    });
+    document.body.appendChild(form);
+    form.submit();
+  }
+
+  async function startCheckout(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form).entries());
+    alertBox("");
+    try {
+      const productId = new URLSearchParams(location.search).get("product")
+        || sessionStorage.getItem("clawLucky.shopPay.product");
+      if (productId) {
+        if (!window.ShopApi?.addToCart) throw new Error("購物車服務尚未載入");
+        await window.ShopApi.addToCart(productId, 1);
+      }
+      let idempotencyKey = sessionStorage.getItem("clawLucky.shopPay.key");
+      if (!idempotencyKey) {
+        idempotencyKey = crypto.randomUUID();
+        sessionStorage.setItem("clawLucky.shopPay.key", idempotencyKey);
+      }
+      const created = await invoke({
+        action: "create",
+        idempotencyKey,
+        ...data,
+      });
+      sessionStorage.setItem("clawLucky.shopPay.trade", created.merchant_trade_no);
+      const next = document.getElementById("shopPayNext");
+      next.hidden = false;
+      next.innerHTML = "";
+      const payButton = document.createElement("button");
+      payButton.type = "button";
+      payButton.className = "good-btn good-btn-primary";
+      payButton.textContent = "到藍新 Sandbox 信用卡一次付清";
+      payButton.addEventListener("click", async () => {
+        try {
+          const mpg = await invoke({ action: "mpg", merchantTradeNo: created.merchant_trade_no });
+          postForm(mpg.gateway, mpg.fields);
+        } catch (error) {
+          alertBox(safeMessage(error, "付款頁沒有開啟。"));
+        }
+      });
+      next.append(payButton);
+      alertBox(`待付款訂單 ${created.order_no}，伺服器金額 NT$ ${created.total_amount}，含固定人工寄件運費 NT$ ${created.shipping_fee ?? 60}。付款結果要等藍新通知，這個頁面不會單獨把訂單改成已付款。`);
+    } catch (error) {
+      alertBox(error?.message || "結帳失敗");
+    }
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+  }
+
+  async function pollStatus() {
+    const list = document.getElementById("shopPayStatus");
+    if (!list) return;
+    const merchantTradeNo = new URLSearchParams(location.search).get("merchantTradeNo");
+    if (!merchantTradeNo || !window.supabaseClient) {
+      list.innerHTML = "<dt>狀態</dt><dd>請先登入後查看。目前不能視為已付款。</dd>";
+      return;
+    }
+    const started = Date.now();
+    async function tick() {
+      const { data } = await window.supabaseClient
+        .from("orders")
+        .select("order_no,payment_status,logistics_status,shipping_fee,shipping_carrier,logistics_no,invoice_status,invoice_no,total_amount")
+        .eq("merchant_trade_no", merchantTradeNo)
+        .maybeSingle();
+      const paid = data?.payment_status === "paid" || data?.payment_status === "cod_collected";
+      const paymentLabels = {
+        unpaid: "處理中，尚未收到付款通知",
+        paid: "已付款",
+        cod_awaiting_pickup: "待取貨付款（尚未取貨，不算已收款）",
+        cod_collected: "已取貨收款",
+      };
+      const paymentLabel = paymentLabels[data?.payment_status] || data?.payment_status || "";
+      const invoiceNo = /^[A-Za-z0-9]{10}$/.test(String(data?.invoice_no || "")) ? String(data.invoice_no).toUpperCase() : "";
+      const invoiceLabel = data?.invoice_status === "issued" && invoiceNo
+        ? `已開立 ${invoiceNo}`
+        : data?.invoice_status === "review"
+          ? "開票需人工核對"
+          : data?.invoice_status === "issuing"
+          ? "開票處理中"
+          : data?.invoice_status === "failed"
+            ? "開票未完成"
+            : "發票待處理";
+      list.innerHTML = data
+        ? `<dt>訂單</dt><dd>${escapeHtml(data.order_no || "")}</dd><dt>付款</dt><dd>${escapeHtml(paymentLabel)}</dd><dt>金額</dt><dd>NT$ ${escapeHtml(data.total_amount || "")}</dd><dt>運費</dt><dd>${data.shipping_fee == null ? "—" : `NT$ ${escapeHtml(data.shipping_fee)}`}</dd><dt>出貨</dt><dd>${escapeHtml(data.logistics_status || "待付款，付款後人工出貨")}</dd><dt>物流業者</dt><dd>${escapeHtml(data.shipping_carrier || "尚未填寫")}</dd><dt>物流單號</dt><dd>${escapeHtml(data.logistics_no || "尚未填寫")}</dd><dt>發票</dt><dd>${escapeHtml(invoiceLabel)}</dd>`
+        : "<dt>狀態</dt><dd>處理中，正在向伺服器查詢。這不代表已付款。</dd>";
+      const settled = paid || ["failed", "cancelled", "expired", "cod_awaiting_pickup"].includes(data?.payment_status);
+      if (!settled && Date.now() - started < 180000) setTimeout(tick, 2000);
+    }
+    tick();
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("shopPayForm")?.addEventListener("submit", startCheckout);
+    pollStatus();
+  });
+})();
