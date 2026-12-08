@@ -237,9 +237,8 @@ export async function createShipmentOnce(input: {
     messagePreview: parsed.messagePreview,
   };
   console.error(JSON.stringify({ event: "newebpay_create_shipment", ...diag }));
-  const httpFailed = httpStatus < 200 || httpStatus >= 300;
-  if (httpFailed && !parsed.ok) {
-    return { created: false, reason: parsed.format === "json" ? parsed.reason : "HTTP_ERROR", ...diag };
+  if (httpStatus < 200 || httpStatus >= 300) {
+    return { created: false, reason: "HTTP_ERROR", ...diag };
   }
   if (!parsed.ok || !parsed.payload) return { created: false, reason: parsed.reason || "BAD_RESPONSE", ...diag };
   const plain = await openLogisticsInner(parsed.payload, config.hashKey, config.hashIV);

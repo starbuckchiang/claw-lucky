@@ -448,6 +448,20 @@ test("createShipment writes the order only after a SUCCESS JSON body with TradeN
   assert.equal(httpErr.reason, "HTTP_ERROR");
   assert.equal(httpErr.httpStatus, 502);
   assert.equal(marked, 0);
+  const httpSuccessJson = await createShipmentOnce({
+    order,
+    env,
+    repo,
+    fetchImpl: async () => ({
+      status: 500,
+      headers: { get: () => "application/json" },
+      text: async () => JSON.stringify({ Status: "SUCCESS", EncryptData: cipher, HashData: hash }),
+    }),
+  });
+  assert.equal(httpSuccessJson.reason, "HTTP_ERROR");
+  assert.equal(httpSuccessJson.httpStatus, 500);
+  assert.equal(httpSuccessJson.newebpayStatus, "SUCCESS");
+  assert.equal(marked, 0);
   const failed = await createShipmentOnce({
     order,
     env,
