@@ -38,6 +38,15 @@ export function phpQuery(fields: Record<string, string>): string {
     .join("&");
 }
 
+/**
+ * Logistics EncryptData_ plaintext. NewebPay decrypts then JSON.parse;
+ * a query-string body is reported as a HashKey/HashIV error.
+ * MPG TradeInfo still uses phpQuery, not this helper.
+ */
+export function logisticsInnerJson(fields: Record<string, string>): string {
+  return JSON.stringify(fields);
+}
+
 function rawBytes(value: string): Uint8Array {
   return new TextEncoder().encode(value);
 }
@@ -60,12 +69,22 @@ async function importAes(secret: string, usages: KeyUsage[]): Promise<CryptoKey>
   return crypto.subtle.importKey("raw", raw, { name: "AES-CBC" }, false, usages);
 }
 
-/** AES-256-CBC, 32-byte PKCS7, lowercase hex. Same construction as MPG TradeInfo. */
-export async function encryptHex(plain: string, hashKey: string, hashIV: string): Promise<string> {
+/**
+ * AES-256-CBC, lowercase hex.
+ * MPG TradeInfo uses a 32-byte PKCS7 pad.
+ * Logistics EncryptData uses OpenSSL's default 16-byte PKCS7 pad.
+ */
+export async function encryptHex(
+  plain: string,
+  hashKey: string,
+  hashIV: string,
+  blockSize = 32,
+): Promise<string> {
+  if (blockSize !== 16 && blockSize !== 32) throw new Error("NEWEBPAY_CONFIG");
   const ivBytes = rawBytes(hashIV);
   if (ivBytes.length !== 16) throw new Error("NEWEBPAY_CONFIG");
   const key = await importAes(hashKey, ["encrypt"]);
-  const padded = pkcs7Pad(rawBytes(plain), 32);
+  const padded = pkcs7Pad(rawBytes(plain), blockSize);
   const out = new Uint8Array(padded.length);
   let iv = ivBytes;
   for (let offset = 0; offset < padded.length; offset += 16) {
@@ -76,6 +95,10 @@ export async function encryptHex(plain: string, hashKey: string, hashIV: string)
     iv = cipher;
   }
   return bytesToHex(out);
+}
+
+export function encryptLogisticsHex(plain: string, hashKey: string, hashIV: string): Promise<string> {
+  return encryptHex(plain, hashKey, hashIV, 16);
 }
 
 export async function decryptHex(hex: string, hashKey: string, hashIV: string): Promise<string | null> {
@@ -386,7 +409,7 @@ export async function buildLogisticsForm(input: {
   hashIV: string;
   inner: Record<string, string>;
 }): Promise<Record<string, string>> {
-  const cipher = await encryptHex(phpQuery(input.inner), input.hashKey, input.hashIV);
+  const cipher = await encryptLogisticsHex(logisticsInnerJson(input.inner), input.hashKey, input.hashIV);
   const digest = await tradeSha(cipher, input.hashKey, input.hashIV);
   return {
     UID_: input.merchantId,
