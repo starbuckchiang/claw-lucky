@@ -7,7 +7,9 @@ import {
   decideLogisticsPayment,
   decideShopMpg,
   logisticsLabel,
+  logisticsResponseContentType,
   openMpgPayload,
+  parseLogisticsCreateShipmentJson,
   publicOrderView,
   readSandboxConfig,
   resolveShopHosts,
@@ -173,7 +175,12 @@ export async function createCodShipment(input: {
   if (order.payment_status !== "unpaid") return fail(409, "NOT_PAYABLE", "這筆取貨付款訂單不能再建立寄件。");
   const created = await createShipmentOnce({ order, env: input.env, repo: input.repo, fetchImpl: input.fetchImpl, now: input.now });
   if (created && created.created === false) {
-    return fail(502, String(created.reason || "SHIPMENT_FAILED"), "取貨付款寄件尚未建立。這筆訂單仍未收款。");
+    return fail(502, String(created.reason || "SHIPMENT_FAILED"), "取貨付款寄件尚未建立。這筆訂單仍未收款。", {
+      httpStatus: created.httpStatus,
+      contentType: created.contentType,
+      parseFormat: created.parseFormat,
+      newebpayStatus: created.newebpayStatus,
+    });
   }
   return { status: 200, body: { ok: true, data: { ...created, invoiceStatus: "發票待處理", paymentStatus: "cod_awaiting_pickup" } } };
 }
@@ -218,18 +225,27 @@ export async function createShipmentOnce(input: {
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(fields),
   });
+  const httpStatus = Number(response.status ?? 200);
+  const contentType = logisticsResponseContentType(response.headers);
   const text = await response.text();
-  let parsed: Record<string, unknown> = {};
-  try {
-    parsed = JSON.parse(text) as Record<string, unknown>;
-  } catch (_error) {
-    return { created: false, reason: "BAD_RESPONSE" };
+  const parsed = parseLogisticsCreateShipmentJson(text);
+  const diag = {
+    httpStatus,
+    contentType,
+    parseFormat: parsed.format,
+    newebpayStatus: parsed.newebpayStatus,
+    messagePreview: parsed.messagePreview,
+  };
+  console.error(JSON.stringify({ event: "newebpay_create_shipment", ...diag }));
+  const httpFailed = httpStatus < 200 || httpStatus >= 300;
+  if (httpFailed && !parsed.ok) {
+    return { created: false, reason: parsed.format === "json" ? parsed.reason : "HTTP_ERROR", ...diag };
   }
-  if (parsed.Status !== "SUCCESS") return { created: false, reason: String(parsed.Status || "FAILED") };
-  const plain = await openLogisticsInner(parsed, config.hashKey, config.hashIV);
+  if (!parsed.ok || !parsed.payload) return { created: false, reason: parsed.reason || "BAD_RESPONSE", ...diag };
+  const plain = await openLogisticsInner(parsed.payload, config.hashKey, config.hashIV);
   const tradeNo = String(plain?.TradeNo || "");
   const lgsNo = String(plain?.LgsNo || "");
-  if (!tradeNo) return { created: false, reason: "MISSING_TRADE" };
+  if (!tradeNo) return { created: false, reason: "MISSING_TRADE", ...diag };
   return input.repo.markShopLogisticsCreated({
     merchantTradeNo: String(input.order.merchant_trade_no),
     logisticsTradeNo: tradeNo,
