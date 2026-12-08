@@ -119,6 +119,7 @@ test("pages keep the member branch, fake pay screen, and local order list", () =
 
   const good = read("js/shop/good.js");
   assert.match(good, /sim-checkout/);
+  assert.match(good, /shop-pay/);
   assert.equal(good.includes("checkoutCart"), false);
   assert.equal(good.includes("addToCart"), false);
 
