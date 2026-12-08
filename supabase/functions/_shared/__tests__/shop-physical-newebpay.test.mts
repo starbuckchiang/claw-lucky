@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import crypto from "node:crypto";
 import {
   assertLogisticsBrowserFields,
   assertMpgBrowserFields,
@@ -10,13 +11,15 @@ import {
   decideShopMpg,
   decryptHex,
   encryptHex,
+  encryptLogisticsHex,
+  logisticsInnerJson,
   normalizeShopPublicOrigin,
   readSandboxConfig,
   resolveShopHosts,
   shopPublicPage,
   tradeSha,
 } from "../shop-physical-newebpay.mts";
-import { createCodShipment, createPhysicalCheckout, createShipmentOnce, returnRedirect } from "../shop-physical-flow.mts";
+import { applyLogisticsNotify, createCodShipment, createPhysicalCheckout, createShipmentOnce, returnRedirect } from "../shop-physical-flow.mts";
 
 const key = "12345678901234567890123456789012";
 const iv = "1234567890123456";
@@ -182,7 +185,10 @@ test("cash on delivery shipment uses TradeType 1 and does not collect payment by
       assert.equal(url, "https://ccore.newebpay.com/API/Logistic/createShipment");
       const params = new URLSearchParams(String(init.body));
       const plain = await decryptHex(params.get("EncryptData_") || "", key, iv);
-      assert.match(plain || "", /TradeType=1/);
+      assert.equal((plain || "").startsWith("{"), true);
+      const parsed = JSON.parse(plain || "{}");
+      assert.equal(parsed.TradeType, "1");
+      assert.equal((plain || "").includes("TradeType=1"), false);
       assert.equal(String(init.body).includes(key), false);
       return { text: async () => JSON.stringify({ Status: "SUCCESS", EncryptData: cipher, HashData: hash }) };
     },
@@ -258,4 +264,114 @@ test("public site base keeps a GitHub Pages path and rejects unsafe values", () 
 test("encrypt round-trip keeps unicode", async () => {
   const cipher = await encryptHex("門市=信義", key, iv);
   assert.equal(await decryptHex(cipher, key, iv), "門市=信義");
+});
+
+test("logistics EncryptData_ is JSON then AES and HashData_ hashes the cipher", async () => {
+  const inner = {
+    MerchantOrderNo: "SPTEST001",
+    LgsType: "C2C",
+    ShipType: "1",
+    ReturnURL: "https://example.test/store",
+    TimeStamp: "1700000000",
+  };
+  const plain = logisticsInnerJson(inner);
+  assert.equal(plain, JSON.stringify(inner));
+  const parsed = JSON.parse(plain);
+  assert.equal(parsed.MerchantOrderNo, "SPTEST001");
+  assert.equal(parsed.LgsType, "C2C");
+  assert.equal(plain.includes("MerchantOrderNo="), false);
+  const padProbe = "MerchantOrderNo=SP1&LgsType=C2C&ShipType=1";
+  assert.notEqual(await encryptLogisticsHex(padProbe, key, iv), await encryptHex(padProbe, key, iv));
+  const nodeCipher = crypto.createCipheriv("aes-256-cbc", Buffer.from(key), Buffer.from(iv));
+  const expected = Buffer.concat([nodeCipher.update(plain, "utf8"), nodeCipher.final()]).toString("hex");
+  assert.equal(await encryptLogisticsHex(plain, key, iv), expected);
+  const fields = await buildLogisticsForm({
+    merchantId: "MS_VECTOR",
+    hashKey: key,
+    hashIV: iv,
+    inner,
+  });
+  assert.equal(await decryptHex(fields.EncryptData_, key, iv), plain);
+  assert.equal(JSON.parse(await decryptHex(fields.EncryptData_, key, iv) || "{}").ReturnURL, inner.ReturnURL);
+  assert.equal(await tradeSha(fields.EncryptData_, key, iv), fields.HashData_);
+  assert.equal(fields.RespondType_, "JSON");
+  assert.equal(JSON.stringify(fields).includes(key), false);
+});
+
+test("MPG TradeInfo stays a query string, not JSON", async () => {
+  const fields = await buildShopMpgFields({
+    merchantId: "MS1234567",
+    hashKey: key,
+    hashIV: iv,
+    merchantOrderNo: "SP1234567890",
+    amount: 280,
+    itemDesc: "吊飾",
+    email: "shop-sim@example.com",
+    notifyUrl: "https://example.test/functions/v1/shop-newebpay-mpg-notify",
+    returnUrl: "https://example.test/functions/v1/shop-newebpay-mpg-return",
+    timeStamp: 1700000000,
+  });
+  const plain = await decryptHex(fields.TradeInfo, key, iv);
+  assert.equal((plain || "").startsWith("{"), false);
+  assert.match(plain || "", /Amt=280/);
+  assert.match(plain || "", /MerchantOrderNo=SP1234567890/);
+});
+
+test("logistics notify still parses the old query-string EncryptData_", async () => {
+  const env = {
+    NEWEBPAY_ENV: "sandbox",
+    NEWEBPAY_MERCHANT_ID: "MS1",
+    NEWEBPAY_HASH_KEY: key,
+    NEWEBPAY_HASH_IV: iv,
+    SHOP_PUBLIC_ORIGIN: "https://example.test",
+  };
+  const tradeNo = "SPNOTIFY1";
+  const queryPlain = `MerchantOrderNo=${tradeNo}&RetId=6&LgsNo=L123&TradeType=1`;
+  const cipher = await encryptLogisticsHex(queryPlain, key, iv);
+  let seen = null;
+  const result = await applyLogisticsNotify({
+    fields: { EncryptData_: cipher, HashData_: await tradeSha(cipher, key, iv) },
+    env,
+    repo: {
+      getOrderByTradeNo: async (no) => (no === tradeNo ? { merchant_trade_no: tradeNo, logistics_trade_type: "1", payment_status: "unpaid" } : null),
+      applyShopLogisticsNotify: async (args) => {
+        seen = args;
+        return { payment_status: "cod_collected", duplicate: false };
+      },
+    },
+  });
+  assert.equal(result.status, 200);
+  assert.equal(seen.merchantTradeNo, tradeNo);
+  assert.equal(seen.retId, "6");
+  assert.equal(seen.logisticsNo, "L123");
+  assert.equal(seen.paymentStatus, "cod_collected");
+});
+
+test("logistics notify also parses JSON EncryptData_", async () => {
+  const env = {
+    NEWEBPAY_ENV: "sandbox",
+    NEWEBPAY_MERCHANT_ID: "MS1",
+    NEWEBPAY_HASH_KEY: key,
+    NEWEBPAY_HASH_IV: iv,
+    SHOP_PUBLIC_ORIGIN: "https://example.test",
+  };
+  const tradeNo = "SPNOTIFY2";
+  const jsonPlain = JSON.stringify({ MerchantOrderNo: tradeNo, RetId: "5", LgsNo: "L999", TradeType: "1" });
+  const cipher = await encryptLogisticsHex(jsonPlain, key, iv);
+  let seen = null;
+  const result = await applyLogisticsNotify({
+    fields: { EncryptData_: cipher, HashData_: await tradeSha(cipher, key, iv) },
+    env,
+    repo: {
+      getOrderByTradeNo: async (no) => (no === tradeNo ? { merchant_trade_no: tradeNo, logistics_trade_type: "1", payment_status: "unpaid" } : null),
+      applyShopLogisticsNotify: async (args) => {
+        seen = args;
+        return { payment_status: "cod_awaiting_pickup", duplicate: false };
+      },
+    },
+  });
+  assert.equal(result.status, 200);
+  assert.equal(seen.merchantTradeNo, tradeNo);
+  assert.equal(seen.retId, "5");
+  assert.equal(seen.logisticsNo, "L999");
 });
