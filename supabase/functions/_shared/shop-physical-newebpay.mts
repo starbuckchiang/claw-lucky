@@ -403,6 +403,79 @@ export function decideLogisticsPayment(input: { retId: string; tradeType: string
   };
 }
 
+export type LogisticsResponseFormat = "json" | "empty" | "html" | "not_json";
+
+export type LogisticsParseResult = {
+  ok: boolean;
+  reason?: string;
+  format: LogisticsResponseFormat;
+  payload?: Record<string, unknown>;
+  newebpayStatus: string;
+  messagePreview: string;
+};
+
+function redactLogisticsMessage(value: unknown): string {
+  return String(value ?? "")
+    .slice(0, 30)
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/g, "[redacted]")
+    .replace(/\d{8,}/g, "[redacted]");
+}
+
+/**
+ * NPA-B52 outer body (NDNSv1.0.0): JSON object with Status, Message,
+ * EncryptData, HashData. RespondType_ is JSON. Success Status is SUCCESS;
+ * failure Status is an appendix error code. Do not treat other bodies as success.
+ */
+export function classifyLogisticsBody(text: string): LogisticsResponseFormat {
+  const trimmed = String(text ?? "").replace(/^\uFEFF/, "").trim();
+  if (!trimmed) return "empty";
+  if (trimmed.startsWith("<")) return "html";
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) return "json";
+  return "not_json";
+}
+
+export function parseLogisticsCreateShipmentJson(text: string): LogisticsParseResult {
+  const trimmed = String(text ?? "").replace(/^\uFEFF/, "").trim();
+  const format = classifyLogisticsBody(trimmed);
+  if (format === "empty") {
+    return { ok: false, reason: "EMPTY_RESPONSE", format, newebpayStatus: "", messagePreview: "" };
+  }
+  if (format !== "json") {
+    return { ok: false, reason: "BAD_RESPONSE", format, newebpayStatus: "", messagePreview: "" };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch (_error) {
+    return { ok: false, reason: "BAD_RESPONSE", format: "not_json", newebpayStatus: "", messagePreview: "" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, reason: "BAD_RESPONSE", format: "json", newebpayStatus: "", messagePreview: "" };
+  }
+  const payload = parsed as Record<string, unknown>;
+  const newebpayStatus = String(payload.Status ?? "");
+  const messagePreview = redactLogisticsMessage(payload.Message);
+  if (newebpayStatus !== "SUCCESS") {
+    return {
+      ok: false,
+      reason: newebpayStatus || "FAILED",
+      format: "json",
+      payload,
+      newebpayStatus: newebpayStatus || "FAILED",
+      messagePreview,
+    };
+  }
+  return { ok: true, format: "json", payload, newebpayStatus, messagePreview };
+}
+
+export function logisticsResponseContentType(headers: unknown): string {
+  if (!headers) return "";
+  const typed = headers as { get?: (name: string) => string | null };
+  if (typeof typed.get === "function") return String(typed.get("content-type") || "");
+  const record = headers as Record<string, string>;
+  return String(record["content-type"] || record["Content-Type"] || "");
+}
+
 export async function buildLogisticsForm(input: {
   merchantId: string;
   hashKey: string;

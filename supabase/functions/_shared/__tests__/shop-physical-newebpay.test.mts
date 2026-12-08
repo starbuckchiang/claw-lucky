@@ -14,6 +14,7 @@ import {
   encryptLogisticsHex,
   logisticsInnerJson,
   normalizeShopPublicOrigin,
+  parseLogisticsCreateShipmentJson,
   readSandboxConfig,
   resolveShopHosts,
   shopPublicPage,
@@ -374,4 +375,131 @@ test("logistics notify also parses JSON EncryptData_", async () => {
   assert.equal(seen.merchantTradeNo, tradeNo);
   assert.equal(seen.retId, "5");
   assert.equal(seen.logisticsNo, "L999");
+});
+
+test("createShipment JSON parser only accepts the NDNSv1.0.0 Status/EncryptData object", () => {
+  assert.equal(parseLogisticsCreateShipmentJson("").reason, "EMPTY_RESPONSE");
+  assert.equal(parseLogisticsCreateShipmentJson("   ").format, "empty");
+  assert.equal(parseLogisticsCreateShipmentJson("<html>4104</html>").reason, "BAD_RESPONSE");
+  assert.equal(parseLogisticsCreateShipmentJson("<html>4104</html>").format, "html");
+  assert.equal(parseLogisticsCreateShipmentJson("Status=SUCCESS").reason, "BAD_RESPONSE");
+  assert.equal(parseLogisticsCreateShipmentJson("Status=SUCCESS").format, "not_json");
+  const failed = parseLogisticsCreateShipmentJson(JSON.stringify({ Status: "1103", Message: "已存在相同的商店訂單編號" }));
+  assert.equal(failed.ok, false);
+  assert.equal(failed.reason, "1103");
+  assert.equal(failed.newebpayStatus, "1103");
+  const bom = parseLogisticsCreateShipmentJson(`\uFEFF${JSON.stringify({ Status: "SUCCESS", EncryptData: "abc", HashData: "def" })}`);
+  assert.equal(bom.ok, true);
+  assert.equal(bom.format, "json");
+});
+
+test("createShipment writes the order only after a SUCCESS JSON body with TradeNo", async () => {
+  const env = {
+    NEWEBPAY_ENV: "sandbox",
+    NEWEBPAY_MERCHANT_ID: "MS1",
+    NEWEBPAY_HASH_KEY: key,
+    NEWEBPAY_HASH_IV: iv,
+    SHOP_PUBLIC_ORIGIN: "http://127.0.0.1:8765",
+    SUPABASE_URL: "https://example.test",
+  };
+  const order = {
+    merchant_trade_no: "SPPARSE1",
+    logistics_trade_type: "1",
+    payment_status: "unpaid",
+    recipient_name: "測試人員",
+    recipient_phone: "0912000000",
+    recipient_email: "shop-sim@example.com",
+    pickup_store_id: "123456",
+    total_amount: 280,
+    ship_type: "1",
+  };
+  const cipher = await encryptHex("TradeNo=LG9&LgsNo=CODE9", key, iv);
+  const hash = await tradeSha(cipher, key, iv);
+  let marked = 0;
+  const repo = {
+    markShopLogisticsCreated: async (args) => {
+      marked += 1;
+      return args;
+    },
+  };
+  const html = await createShipmentOnce({
+    order,
+    env,
+    repo,
+    fetchImpl: async () => ({ status: 200, headers: { get: () => "text/html" }, text: async () => "<html>fail</html>" }),
+  });
+  assert.equal(html.reason, "BAD_RESPONSE");
+  assert.equal(html.parseFormat, "html");
+  assert.equal(marked, 0);
+  const empty = await createShipmentOnce({
+    order,
+    env,
+    repo,
+    fetchImpl: async () => ({ status: 200, headers: { get: () => "application/json" }, text: async () => "" }),
+  });
+  assert.equal(empty.reason, "EMPTY_RESPONSE");
+  assert.equal(marked, 0);
+  const httpErr = await createShipmentOnce({
+    order,
+    env,
+    repo,
+    fetchImpl: async () => ({ status: 502, headers: { get: () => "text/plain" }, text: async () => "bad gateway" }),
+  });
+  assert.equal(httpErr.reason, "HTTP_ERROR");
+  assert.equal(httpErr.httpStatus, 502);
+  assert.equal(marked, 0);
+  const httpSuccessJson = await createShipmentOnce({
+    order,
+    env,
+    repo,
+    fetchImpl: async () => ({
+      status: 500,
+      headers: { get: () => "application/json" },
+      text: async () => JSON.stringify({ Status: "SUCCESS", EncryptData: cipher, HashData: hash }),
+    }),
+  });
+  assert.equal(httpSuccessJson.reason, "HTTP_ERROR");
+  assert.equal(httpSuccessJson.httpStatus, 500);
+  assert.equal(httpSuccessJson.newebpayStatus, "SUCCESS");
+  assert.equal(marked, 0);
+  const failed = await createShipmentOnce({
+    order,
+    env,
+    repo,
+    fetchImpl: async () => ({
+      status: 200,
+      headers: { get: () => "application/json" },
+      text: async () => JSON.stringify({ Status: "1101", Message: "新增物流訂單失敗" }),
+    }),
+  });
+  assert.equal(failed.reason, "1101");
+  assert.equal(failed.newebpayStatus, "1101");
+  assert.equal(marked, 0);
+  const emptyCipher = await encryptHex("Amt=280", key, iv);
+  const emptyHash = await tradeSha(emptyCipher, key, iv);
+  const missing = await createShipmentOnce({
+    order,
+    env,
+    repo,
+    fetchImpl: async () => ({
+      status: 200,
+      headers: { get: () => "application/json" },
+      text: async () => JSON.stringify({ Status: "SUCCESS", EncryptData: emptyCipher, HashData: emptyHash }),
+    }),
+  });
+  assert.equal(missing.reason, "MISSING_TRADE");
+  assert.equal(marked, 0);
+  const bomOk = await createShipmentOnce({
+    order,
+    env,
+    repo,
+    fetchImpl: async () => ({
+      status: 200,
+      headers: { get: () => "application/json; charset=utf-8" },
+      text: async () => `\uFEFF${JSON.stringify({ Status: "SUCCESS", EncryptData: cipher, HashData: hash })}`,
+    }),
+  });
+  assert.equal(bomOk.logisticsTradeNo, "LG9");
+  assert.equal(bomOk.logisticsNo, "CODE9");
+  assert.equal(marked, 1);
 });
