@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>蛋頭先生客服 Demo｜Claw Lucky</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8D%80%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="獨立客服 Demo：右下角開啟蛋頭先生，延遲載入 3D，並以本機 FAQ 回答訂閱、額度、贈品運費、商城運費、退款與訂單。" />
+
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+  <link rel="stylesheet" href="./css/pages/home.css" />
+  <link rel="stylesheet" href="./css/pages/support-demo.css" />
+</head>
+<body class="support-demo-page">
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-logo" href="./claw-lucky-home.html">
+        <span class="site-logo-mark" aria-hidden="true">福</span>
+        <span>Claw Lucky</span>
+      </a>
+      <nav class="site-nav" aria-label="Demo 導覽">
+        <a href="./claw-lucky-home.html">正式首頁</a>
+        <a href="./support-demo.html" aria-current="page">客服 Demo</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <p class="demo-banner">
+      這是獨立的「蛋頭先生客服」Demo，沒有掛到正式首頁，也不會部署或推上 main。
+      GitHub Pages 來源是 <code>main</code> 根目錄，所以之後若合併，相對路徑
+      <code>./assets/models/lucky-egg.glb</code> 在 <code>/claw-lucky/</code> 子路徑也能用。
+    </p>
+
+    <section class="section">
+      <div class="hero-card">
+        <span class="hero-kicker">Support Demo</span>
+        <h1 class="hero-title">蛋頭先生客服</h1>
+        <p class="hero-desc">
+          請點右下角按鈕開啟客服。3D 模型只在打開後才載入；手機可拖曳旋轉。
+          載入失敗會改顯示角色預覽圖，文字 FAQ 不受影響。
+        </p>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="panel">
+        <h2 class="section-title">怎麼驗收</h2>
+        <ul class="demo-checks">
+          <li>右下角按鈕開關客服面板。</li>
+          <li>打開後才會載入 <code>./assets/models/lucky-egg.glb</code>，可拖曳旋轉。</li>
+          <li>快捷問題：訂閱、桌布額度、首購贈品、首購贈品運費、商城運費、退款、查訂單。也可手動輸入。</li>
+          <li>「查訂單」會連到現有會員訂單頁 <code>./orders.html</code>。</li>
+          <li>勾選下方選項，或打開 <a href="./support-demo.html?fail3d=1">?fail3d=1</a>，確認 3D 失敗時改顯示預覽圖，文字客服仍可用。</li>
+        </ul>
+        <label class="demo-fail-row">
+          <input type="checkbox" id="eggFail3dToggle" />
+          <span>模擬 3D 載入失敗（Demo 專用，用來驗收預覽圖備援）</span>
+        </label>
+        <p class="demo-banner demo-banner-inline">
+          本機沒有 <code>lucky-egg.blend</code>，也沒有 Blender CLI。
+          現在的 <code>./assets/models/lucky-egg.glb</code> 是依黃帽、紫領結、綠色四葉幸運草與展示底座做成的幾何 stand-in，只用來驗收延遲載入與旋轉。
+          拿到原檔後可執行
+          <code>blender --background lucky-egg.blend --python scripts/export-lucky-egg-glb.py</code>
+          只匯出角色與底座，排除攝影機、燈光與背景。
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <button
+    class="egg-launcher"
+    id="eggLauncher"
+    type="button"
+    aria-controls="eggPanel"
+    aria-expanded="false"
+    aria-label="開啟蛋頭先生客服"
+  >
+    <img src="./images/support/lucky-egg-preview.jpg" alt="" width="64" height="64" />
+    <span class="egg-launcher-label">客服</span>
+  </button>
+
+  <aside class="egg-panel" id="eggPanel" hidden role="dialog" aria-labelledby="eggPanelTitle">
+    <div class="egg-panel-head">
+      <div>
+        <p class="egg-panel-kicker">本機 FAQ</p>
+        <h2 class="egg-panel-title" id="eggPanelTitle">蛋頭先生客服</h2>
+      </div>
+      <button class="egg-close" id="eggClose" type="button" aria-label="關閉客服">×</button>
+    </div>
+    <div class="egg-stage" id="eggStage" aria-live="polite"></div>
+    <div class="egg-log" id="eggLog" role="log" aria-live="polite"></div>
+    <div class="egg-chips" id="eggChips" aria-label="快捷問題"></div>
+    <form class="egg-form" id="eggForm">
+      <label class="visually-hidden" for="eggInput">輸入問題</label>
+      <input id="eggInput" type="text" maxlength="200" autocomplete="off" placeholder="輸入問題，例如：商城運費多少？" />
+      <button class="btn" type="submit">送出</button>
+    </form>
+  </aside>
+
+  <script src="./js/pages/support-demo-faq.js"></script>
+  <script src="./js/pages/support-demo.js"></script>
+</body>
+</html>
