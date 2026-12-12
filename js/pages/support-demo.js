@@ -1,0 +1,251 @@
+(function () {
+  "use strict";
+
+  const Faq = window.SupportDemoFaq;
+  const MODEL_SRC = "./assets/models/lucky-egg.glb";
+  const PREVIEW_SRC = "./images/support/lucky-egg-preview.jpg";
+  const MODEL_VIEWER_SRC =
+    "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js";
+
+  const launcher = document.getElementById("eggLauncher");
+  const panel = document.getElementById("eggPanel");
+  const closeBtn = document.getElementById("eggClose");
+  const stage = document.getElementById("eggStage");
+  const logEl = document.getElementById("eggLog");
+  const chipsEl = document.getElementById("eggChips");
+  const form = document.getElementById("eggForm");
+  const input = document.getElementById("eggInput");
+  const failToggle = document.getElementById("eggFail3dToggle");
+
+  let panelOpen = false;
+  let modelAttempted = false;
+  let modelViewerLoaded = null;
+  let viewer = null;
+
+  function fail3dRequested() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("fail3d") === "1") return true;
+    return Boolean(failToggle && failToggle.checked);
+  }
+
+  function setLauncherExpanded(open) {
+    launcher.setAttribute("aria-expanded", open ? "true" : "false");
+    panel.hidden = !open;
+    panel.classList.toggle("is-open", open);
+    document.body.classList.toggle("egg-support-open", open);
+  }
+
+  function appendMessage(role, payload) {
+    const item = document.createElement("article");
+    item.className = "egg-msg egg-msg--" + role;
+
+    const who = document.createElement("p");
+    who.className = "egg-msg-who";
+    who.textContent = role === "user" ? "你" : "蛋頭先生";
+    item.appendChild(who);
+
+    const title = payload.title ? String(payload.title) : "";
+    if (title) {
+      const heading = document.createElement("h3");
+      heading.className = "egg-msg-title";
+      heading.textContent = title;
+      item.appendChild(heading);
+    }
+
+    (payload.paragraphs || []).forEach(function (text) {
+      const p = document.createElement("p");
+      p.textContent = text;
+      item.appendChild(p);
+    });
+
+    if (payload.links && payload.links.length) {
+      const list = document.createElement("p");
+      list.className = "egg-msg-links";
+      payload.links.forEach(function (link, index) {
+        if (index) list.appendChild(document.createTextNode(" · "));
+        const a = document.createElement("a");
+        a.href = link.href;
+        a.textContent = link.label;
+        list.appendChild(a);
+      });
+      item.appendChild(list);
+    }
+
+    logEl.appendChild(item);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function greet() {
+    appendMessage("agent", {
+      title: "嗨，我是蛋頭先生",
+      paragraphs: [
+        "這是本機 FAQ 客服 Demo，沒有接 AI、語音或新的後端。點快捷問題，或自己打字。",
+        "費用與政策只回答 repo 裡寫得到的正式文案。首購贈品運費和商城運費會分開說明。"
+      ]
+    });
+  }
+
+  function renderChips() {
+    chipsEl.replaceChildren();
+    Faq.TOPICS.forEach(function (topic) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "egg-chip";
+      btn.textContent = topic.label;
+      btn.addEventListener("click", function () {
+        ask(topic.label, { forceId: topic.id });
+      });
+      chipsEl.appendChild(btn);
+    });
+  }
+
+  function replyFor(query, options) {
+    if (options && options.forceId) {
+      const topic = Faq.findTopic(options.forceId);
+      if (topic) return { kind: "single", topics: [topic] };
+    }
+    return Faq.match(query);
+  }
+
+  function ask(query, options) {
+    const text = String(query || "").trim();
+    if (!text) return;
+    appendMessage("user", { paragraphs: [text] });
+
+    const result = replyFor(text, options);
+    if (result.kind === "split-shipping") {
+      appendMessage("agent", {
+        title: "運費要分成兩種來看",
+        paragraphs: ["repo 裡首購贈品運費和商城運費是兩筆不同規則，我分開回答，不互相套用。"]
+      });
+      result.topics.forEach(function (topic) {
+        appendMessage("agent", topic.answer);
+      });
+      return;
+    }
+    if (result.kind === "single" && result.topics[0]) {
+      appendMessage("agent", result.topics[0].answer);
+      return;
+    }
+    appendMessage("agent", result.answer || Faq.UNKNOWN);
+  }
+
+  function showPreview(reason) {
+    stage.replaceChildren();
+    const wrap = document.createElement("div");
+    wrap.className = "egg-fallback";
+    const img = document.createElement("img");
+    img.src = PREVIEW_SRC;
+    img.alt = "蛋頭先生預覽圖：黃色帽子、紫色領結、綠色四葉幸運草徽章，站在展示底座上";
+    const note = document.createElement("p");
+    note.className = "egg-fallback-note";
+    note.textContent = reason || "3D 模型無法載入，改顯示角色預覽圖。文字客服仍可使用。";
+    wrap.appendChild(img);
+    wrap.appendChild(note);
+    stage.appendChild(wrap);
+    viewer = null;
+  }
+
+  function showLoading() {
+    stage.replaceChildren();
+    const status = document.createElement("p");
+    status.className = "egg-stage-status";
+    status.textContent = "正在載入蛋頭先生…";
+    stage.appendChild(status);
+  }
+
+  function loadModelViewerScript() {
+    if (customElements.get("model-viewer")) {
+      return Promise.resolve();
+    }
+    if (modelViewerLoaded) return modelViewerLoaded;
+    modelViewerLoaded = import(MODEL_VIEWER_SRC).then(function () {
+      return customElements.whenDefined("model-viewer");
+    });
+    return modelViewerLoaded;
+  }
+
+  function mountViewer() {
+    const src = fail3dRequested() ? "./assets/models/missing-lucky-egg.glb" : MODEL_SRC;
+    viewer = document.createElement("model-viewer");
+    viewer.setAttribute("src", src);
+    viewer.setAttribute("alt", "可拖曳旋轉的蛋頭先生 3D 模型");
+    viewer.setAttribute("camera-controls", "");
+    viewer.setAttribute("touch-action", "none");
+    viewer.setAttribute("interaction-prompt", "auto");
+    viewer.setAttribute("shadow-intensity", "0.6");
+    viewer.setAttribute("exposure", "1.1");
+    viewer.setAttribute("camera-orbit", "20deg 68deg 5.4m");
+    viewer.setAttribute("camera-target", "0m 1.15m 0m");
+    viewer.setAttribute("field-of-view", "28deg");
+    viewer.setAttribute("min-camera-orbit", "auto 55deg 4.2m");
+    viewer.setAttribute("max-camera-orbit", "auto 85deg 7.5m");
+    viewer.setAttribute("disable-zoom", "");
+    viewer.setAttribute("poster", PREVIEW_SRC);
+    viewer.setAttribute("loading", "eager");
+    viewer.setAttribute("reveal", "auto");
+    viewer.className = "egg-model";
+    viewer.addEventListener("error", function () {
+      showPreview("3D 模型載入失敗，改顯示角色預覽圖。文字客服仍可使用。");
+    });
+    stage.replaceChildren(viewer);
+  }
+
+  function loadCharacter() {
+    if (modelAttempted && viewer && !fail3dRequested()) return;
+    modelAttempted = true;
+    showLoading();
+    loadModelViewerScript()
+      .then(mountViewer)
+      .catch(function () {
+        showPreview("3D 檢視元件無法載入，改顯示角色預覽圖。文字客服仍可使用。");
+      });
+  }
+
+  function openPanel() {
+    if (panelOpen) return;
+    panelOpen = true;
+    setLauncherExpanded(true);
+    if (!logEl.childElementCount) greet();
+    loadCharacter();
+    window.requestAnimationFrame(function () {
+      if (input) input.focus();
+    });
+  }
+
+  function closePanel() {
+    if (!panelOpen) return;
+    panelOpen = false;
+    setLauncherExpanded(false);
+    launcher.focus();
+  }
+
+  function togglePanel() {
+    if (panelOpen) closePanel();
+    else openPanel();
+  }
+
+  launcher.addEventListener("click", togglePanel);
+  closeBtn.addEventListener("click", closePanel);
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && panelOpen) closePanel();
+  });
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    const value = input.value;
+    input.value = "";
+    ask(value);
+  });
+
+  if (failToggle) {
+    failToggle.addEventListener("change", function () {
+      modelAttempted = false;
+      if (panelOpen) loadCharacter();
+    });
+  }
+
+  renderChips();
+  setLauncherExpanded(false);
+})();
