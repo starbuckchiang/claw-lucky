@@ -21,9 +21,9 @@ test("support-demo is a standalone page and is not linked from the official home
 });
 
 test("support-demo loads the GLB and preview with relative paths", () => {
-  assert.match(HTML, /src="\.\/images\/support\/lucky-egg-preview\.jpg"/);
+  assert.match(HTML, /src="\.\/images\/support\/lucky-egg-preview\.jpg(?:\?[^"]*)?"/);
   assert.match(JS, /const MODEL_SRC = "\.\/assets\/models\/lucky-egg\.glb"/);
-  assert.match(JS, /const PREVIEW_SRC = "\.\/images\/support\/lucky-egg-preview\.jpg"/);
+  assert.match(JS, /const PREVIEW_SRC = "\.\/images\/support\/lucky-egg-preview\.jpg/);
   assert.doesNotMatch(JS, /src\s*=\s*"\/assets\//);
   assert.match(JS, /點開後才載入|loadCharacter|modelAttempted/);
 });

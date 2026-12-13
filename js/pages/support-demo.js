@@ -3,7 +3,7 @@
 
   const Faq = window.SupportDemoFaq;
   const MODEL_SRC = "./assets/models/lucky-egg.glb";
-  const PREVIEW_SRC = "./images/support/lucky-egg-preview.jpg";
+  const PREVIEW_SRC = "./images/support/lucky-egg-preview.jpg?v=hat1";
   const MODEL_VIEWER_SRC =
     "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js";
 
