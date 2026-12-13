@@ -93,16 +93,21 @@
   outline-offset: 3px;
 }
 
+body.egg-support-open .egg-launcher {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .egg-panel {
   position: fixed;
   right: max(12px, env(safe-area-inset-right));
-  bottom: calc(88px + env(safe-area-inset-bottom));
+  bottom: max(12px, env(safe-area-inset-bottom));
   z-index: 85;
   display: flex;
   flex-direction: column;
-  width: min(392px, calc(100vw - 16px));
-  height: min(640px, calc(100dvh - 108px));
-  max-height: calc(100dvh - 24px - env(safe-area-inset-bottom));
+  width: min(400px, calc(100vw - 16px));
+  height: min(780px, calc(100dvh - 24px));
+  max-height: calc(100dvh - 24px);
   background: #fff8ec;
   border: 2px solid rgba(92, 52, 28, 0.16);
   border-radius: 24px;
@@ -151,16 +156,25 @@
 }
 
 .egg-stage {
-  height: 210px;
-  flex: 0 0 210px;
+  position: relative;
+  z-index: 0;
+  height: 148px;
+  flex: 0 0 148px;
+  max-height: 148px;
+  min-height: 0;
   overflow: hidden;
+  contain: paint;
+  clip-path: inset(0);
+  transform: translateZ(0);
   background: radial-gradient(circle at 50% 30%, #fffdf6 0%, #f0ddb4 100%);
   border-bottom: 1px solid rgba(92, 52, 28, 0.1);
 }
 
 .egg-model {
+  display: block;
   width: 100%;
-  height: 100%;
+  height: 148px;
+  max-height: 148px;
   touch-action: none;
   --poster-color: transparent;
 }
@@ -191,10 +205,12 @@
 }
 
 .egg-log {
-  flex: 1;
-  min-height: 0;
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-height: 220px;
   overflow-y: auto;
-  padding: 12px;
+  padding: 14px 12px 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -317,9 +333,24 @@
     right: 8px;
     left: 8px;
     width: auto;
-    bottom: calc(84px + env(safe-area-inset-bottom));
-    height: min(78dvh, calc(100dvh - 96px));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    height: calc(100dvh - 16px);
+    max-height: calc(100dvh - 16px);
     border-radius: 20px;
+  }
+
+  .egg-stage,
+  .egg-model {
+    height: 128px;
+    max-height: 128px;
+  }
+
+  .egg-stage {
+    flex-basis: 128px;
+  }
+
+  .egg-log {
+    min-height: 180px;
   }
 
   .egg-launcher {

@@ -7,6 +7,7 @@ const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..", "..");
 const HTML = fs.readFileSync(path.join(ROOT, "support-demo.html"), "utf8");
+const CSS = fs.readFileSync(path.join(ROOT, "css", "pages", "support-demo.css"), "utf8");
 const HOME = fs.readFileSync(path.join(ROOT, "claw-lucky-home.html"), "utf8");
 const INDEX = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const JS = fs.readFileSync(path.join(ROOT, "js", "pages", "support-demo.js"), "utf8");
@@ -67,6 +68,11 @@ test("FAQ copy matches official subscription and order pages", () => {
   const order = Faq.findTopic("order");
   assert.equal(order.answer.links[0].href, "./orders.html");
   assert.match(order.answer.links[0].label, /我的訂單/);
+});
+
+test("chat log keeps a readable min-height instead of collapsing to one line", () => {
+  assert.match(CSS, /\.egg-log\s*\{[^}]*min-height:\s*220px/s);
+  assert.match(CSS, /\.egg-stage\s*\{[^}]*max-height:\s*148px/s);
 });
 
 test("FAQ does not invent shop return policy or unknown answers", () => {

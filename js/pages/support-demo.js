@@ -72,7 +72,7 @@
     }
 
     logEl.appendChild(item);
-    logEl.scrollTop = logEl.scrollHeight;
+    item.scrollIntoView({ block: "start", inline: "nearest", behavior: "auto" });
   }
 
   function greet() {
@@ -175,7 +175,7 @@
     viewer.setAttribute("interaction-prompt", "auto");
     viewer.setAttribute("shadow-intensity", "0.6");
     viewer.setAttribute("exposure", "1.1");
-    viewer.setAttribute("camera-orbit", "20deg 68deg 5.4m");
+    viewer.setAttribute("camera-orbit", "20deg 68deg 6.6m");
     viewer.setAttribute("camera-target", "0m 1.15m 0m");
     viewer.setAttribute("field-of-view", "28deg");
     viewer.setAttribute("min-camera-orbit", "auto 55deg 4.2m");
@@ -185,6 +185,8 @@
     viewer.setAttribute("loading", "eager");
     viewer.setAttribute("reveal", "auto");
     viewer.className = "egg-model";
+    viewer.style.width = "100%";
+    viewer.style.height = "148px";
     viewer.addEventListener("error", function () {
       showPreview("3D 模型載入失敗，改顯示角色預覽圖。文字客服仍可使用。");
     });
