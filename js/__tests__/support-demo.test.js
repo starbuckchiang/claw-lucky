@@ -22,12 +22,17 @@ test("support-demo is a standalone page and is not linked from the official home
 
 test("support-demo loads the GLB and preview with relative paths", () => {
   assert.match(HTML, /src="\.\/images\/support\/lucky-egg-preview\.jpg(?:\?[^"]*)?"/);
+  assert.match(HTML, /id="eggStage"[\s\S]*class="egg-stage-poster"/);
   assert.match(JS, /const MODEL_SRC = "\.\/assets\/models\/lucky-egg\.glb"/);
   assert.match(JS, /const PREVIEW_SRC = "\.\/images\/support\/lucky-egg-preview\.jpg/);
   assert.doesNotMatch(JS, /src\s*=\s*"\/assets\//);
   assert.match(JS, /點開後才載入|loadCharacter|modelAttempted/);
   assert.match(JS, /egg-stage-poster/);
   assert.match(JS, /is-pending/);
+  assert.match(JS, /setAttribute\("loading", "eager"\)/);
+  assert.match(JS, /if \(viewer !== mounted\) return;/);
+  assert.doesNotMatch(JS, /reveal/);
+  assert.doesNotMatch(JS, /dismissPoster/);
   assert.match(CSS, /\.egg-stage-poster/);
   assert.match(CSS, /\.egg-model\.is-pending/);
 });
