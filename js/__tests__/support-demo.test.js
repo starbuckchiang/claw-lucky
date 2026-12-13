@@ -77,7 +77,14 @@ test("chat log keeps a readable min-height instead of collapsing to one line", (
 
 test("close button stays above the 3D stage", () => {
   assert.match(CSS, /\.egg-panel-head\s*\{[^}]*z-index:\s*5/s);
-  assert.match(CSS, /\.egg-close\s*\{[^}]*z-index:\s*6/s);
+  assert.match(CSS, /\.egg-close\s*\{[^}]*z-index:\s*30/s);
+});
+
+test("open panel does not put the close button under the sticky site header", () => {
+  assert.match(CSS, /--egg-header-gap:\s*72px/);
+  assert.match(CSS, /body\.egg-support-open \.site-header\s*\{[^}]*pointer-events:\s*none/s);
+  assert.match(JS, /pointerdown/);
+  assert.match(HTML, /id="eggClose"/);
 });
 
 test("FAQ does not invent shop return policy or unknown answers", () => {

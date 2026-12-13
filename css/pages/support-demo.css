@@ -98,16 +98,21 @@ body.egg-support-open .egg-launcher {
   pointer-events: none;
 }
 
+body.egg-support-open .site-header {
+  pointer-events: none;
+}
+
 .egg-panel {
+  --egg-header-gap: 72px;
   position: fixed;
   right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
-  z-index: 85;
+  z-index: 200;
   display: flex;
   flex-direction: column;
   width: min(400px, calc(100vw - 16px));
-  height: min(780px, calc(100dvh - 24px));
-  max-height: calc(100dvh - 24px);
+  height: min(780px, calc(100dvh - var(--egg-header-gap) - 12px));
+  max-height: calc(100dvh - var(--egg-header-gap) - 12px);
   background: #fff8ec;
   border: 2px solid rgba(92, 52, 28, 0.16);
   border-radius: 24px;
@@ -123,7 +128,7 @@ body.egg-support-open .egg-launcher {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 12px 58px 12px 14px;
   background: linear-gradient(180deg, #efdcb6 0%, #e3c78f 100%);
   border-bottom: 1px solid rgba(92, 52, 28, 0.12);
   isolation: isolate;
@@ -144,18 +149,25 @@ body.egg-support-open .egg-launcher {
 }
 
 .egg-close {
-  position: relative;
-  z-index: 6;
-  width: 36px;
-  height: 36px;
-  min-width: 0;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 30;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 999px;
   background: #7a3f22;
   color: #f7e2b6;
-  font-size: 20px;
+  font-size: 22px;
   line-height: 1;
   box-shadow: none;
   pointer-events: auto;
+  touch-action: manipulation;
 }
 
 .egg-close:focus-visible {
@@ -171,9 +183,8 @@ body.egg-support-open .egg-launcher {
   max-height: 148px;
   min-height: 0;
   overflow: hidden;
-  contain: paint;
+  contain: strict;
   clip-path: inset(0);
-  transform: translateZ(0);
   background: radial-gradient(circle at 50% 30%, #fffdf6 0%, #f0ddb4 100%);
   border-bottom: 1px solid rgba(92, 52, 28, 0.1);
 }
@@ -338,12 +349,13 @@ body.egg-support-open .egg-launcher {
 
 @media (max-width: 520px) {
   .egg-panel {
+    --egg-header-gap: 64px;
     right: 8px;
     left: 8px;
     width: auto;
     bottom: max(8px, env(safe-area-inset-bottom));
-    height: calc(100dvh - 16px);
-    max-height: calc(100dvh - 16px);
+    height: calc(100dvh - var(--egg-header-gap) - 8px);
+    max-height: calc(100dvh - var(--egg-header-gap) - 8px);
     border-radius: 20px;
   }
 

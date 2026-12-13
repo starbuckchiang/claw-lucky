@@ -230,6 +230,30 @@
   launcher.addEventListener("click", togglePanel);
   closeBtn.addEventListener("click", closePanel);
 
+  function hitCloseControl(event) {
+    const rect = closeBtn.getBoundingClientRect();
+    const pad = 12;
+    return (
+      event.clientX >= rect.left - pad &&
+      event.clientX <= rect.right + pad &&
+      event.clientY >= rect.top - pad &&
+      event.clientY <= rect.bottom + pad
+    );
+  }
+
+  document.addEventListener(
+    "pointerdown",
+    function (event) {
+      if (!panelOpen) return;
+      if (event.target === closeBtn || closeBtn.contains(event.target) || hitCloseControl(event)) {
+        event.preventDefault();
+        event.stopPropagation();
+        closePanel();
+      }
+    },
+    true
+  );
+
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && panelOpen) closePanel();
   });
