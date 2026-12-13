@@ -247,11 +247,51 @@ body.egg-support-open .site-header {
   margin-bottom: 0;
 }
 
-.egg-msg-who {
+.egg-msg-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 0 0 4px;
+}
+
+.egg-msg-who {
+  margin: 0;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
+}
+
+.egg-speak {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fff;
+  border: 1px solid rgba(92, 52, 28, 0.18);
+  color: #7a3f22;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: none;
+  touch-action: manipulation;
+}
+
+.egg-speak.is-playing {
+  background: #7a3f22;
+  color: #f7e2b6;
+}
+
+.egg-speak:focus-visible {
+  outline: 3px solid #7a3f22;
+  outline-offset: 2px;
+}
+
+.egg-speak-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: #7a3f22;
 }
 
 .egg-msg-title {

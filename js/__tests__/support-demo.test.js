@@ -28,10 +28,20 @@ test("support-demo loads the GLB and preview with relative paths", () => {
   assert.match(JS, /點開後才載入|loadCharacter|modelAttempted/);
 });
 
-test("support-demo does not add AI, voice, payment, or new Supabase Functions", () => {
+test("support-demo does not add AI, payment, or new Supabase Functions", () => {
   assert.doesNotMatch(HTML, /supabase/i);
-  assert.doesNotMatch(HTML, /openai|anthropic|speech|webkitSpeech|stripe|newebpay|paypal\.com\/sdk/i);
-  assert.doesNotMatch(JS, /supabase|functions\/v1|openai|anthropic|webkitSpeech/i);
+  assert.doesNotMatch(HTML, /openai|anthropic|webkitSpeech|stripe|newebpay|paypal\.com\/sdk/i);
+  assert.doesNotMatch(JS, /supabase|functions\/v1|openai|anthropic|webkitSpeechRecognition/i);
+});
+
+test("FAQ replies use built-in zh-TW speech synthesis beside each agent answer", () => {
+  assert.match(JS, /speechSynthesis/);
+  assert.match(JS, /zh-TW/);
+  assert.match(JS, /朗讀/);
+  assert.match(JS, /stopSpeak/);
+  assert.match(JS, /closePanel[\s\S]*stopSpeak/s);
+  assert.match(CSS, /\.egg-speak/);
+  assert.doesNotMatch(HTML, /speechSynthesis|webkitSpeech/i);
 });
 
 test("FAQ answers keep gift shipping and shop shipping separate", () => {

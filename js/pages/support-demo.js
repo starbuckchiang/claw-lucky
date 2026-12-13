@@ -23,6 +23,7 @@
   let viewer = null;
   let orbitBound = false;
   let viewportBound = false;
+  let speakingItem = null;
 
   function fail3dRequested() {
     const params = new URLSearchParams(window.location.search);
@@ -37,14 +38,171 @@
     document.body.classList.toggle("egg-support-open", open);
   }
 
+  function replyPlainText(payload) {
+    const parts = [];
+    if (payload.title) parts.push(String(payload.title));
+    (payload.paragraphs || []).forEach(function (text) {
+      parts.push(String(text));
+    });
+    if (payload.links && payload.links.length) {
+      payload.links.forEach(function (link) {
+        if (link.label) parts.push(String(link.label));
+      });
+    }
+    return parts
+      .map(function (part) {
+        return String(part).replace(/[。．.]+$/g, "").trim();
+      })
+      .filter(Boolean)
+      .join("。");
+  }
+
+  function pickZhTwVoice() {
+    const synth = window.speechSynthesis;
+    if (!synth || typeof synth.getVoices !== "function") return null;
+    const voices = synth.getVoices() || [];
+    const score = function (voice) {
+      const lang = String(voice.lang || "").toLowerCase().replace(/_/g, "-");
+      if (lang === "zh-tw") return 0;
+      if (lang.indexOf("zh-hant") === 0) return 1;
+      if (lang === "zh-hk") return 2;
+      if (lang.indexOf("zh") === 0) return 3;
+      return 9;
+    };
+    return voices
+      .filter(function (voice) {
+        return score(voice) < 9;
+      })
+      .sort(function (a, b) {
+        return score(a) - score(b);
+      })[0] || null;
+  }
+
+  function resetSpeakButtons() {
+    logEl.querySelectorAll(".egg-speak").forEach(function (btn) {
+      btn.classList.remove("is-playing");
+      btn.textContent = "朗讀";
+      btn.setAttribute("aria-pressed", "false");
+      btn.setAttribute("aria-label", "朗讀這則回覆");
+    });
+  }
+
+  function stopSpeak() {
+    speakingItem = null;
+    const synth = window.speechSynthesis;
+    if (synth) {
+      try {
+        synth.cancel();
+      } catch (err) {
+        /* ignore */
+      }
+    }
+    resetSpeakButtons();
+  }
+
+  function showSpeakHint(item, message) {
+    let hint = item.querySelector(".egg-speak-hint");
+    if (!hint) {
+      hint = document.createElement("p");
+      hint.className = "egg-speak-hint";
+      item.appendChild(hint);
+    }
+    hint.textContent = message;
+  }
+
+  function startUtterance(item, button, text, voice) {
+    const synth = window.speechSynthesis;
+    const Utterance = window.SpeechSynthesisUtterance;
+    if (!synth || typeof Utterance !== "function") {
+      showSpeakHint(item, "這個瀏覽器沒有語音合成，文字回覆仍可看。");
+      return;
+    }
+    const utter = new Utterance(text);
+    utter.lang = (voice && voice.lang) || "zh-TW";
+    if (voice) utter.voice = voice;
+    utter.onend = function () {
+      if (speakingItem === item) stopSpeak();
+    };
+    utter.onerror = function () {
+      if (speakingItem === item) stopSpeak();
+    };
+    speakingItem = item;
+    button.classList.add("is-playing");
+    button.textContent = "停止";
+    button.setAttribute("aria-pressed", "true");
+    button.setAttribute("aria-label", "停止朗讀");
+    synth.speak(utter);
+  }
+
+  function speakReply(item, button, text) {
+    const synth = window.speechSynthesis;
+    if (!synth) {
+      showSpeakHint(item, "這個瀏覽器沒有語音合成，文字回覆仍可看。");
+      return;
+    }
+    if (button.classList.contains("is-playing")) {
+      stopSpeak();
+      return;
+    }
+    stopSpeak();
+
+    const begin = function () {
+      const voice = pickZhTwVoice();
+      const voices = typeof synth.getVoices === "function" ? synth.getVoices() || [] : [];
+      if (!voice) {
+        showSpeakHint(
+          item,
+          voices.length
+            ? "沒有可用的中文語音，文字回覆仍可看。"
+            : "這個瀏覽器沒有語音合成，文字回覆仍可看。"
+        );
+        return;
+      }
+      startUtterance(item, button, text, voice);
+    };
+
+    if ((synth.getVoices() || []).length) {
+      begin();
+      return;
+    }
+    const onVoices = function () {
+      synth.removeEventListener("voiceschanged", onVoices);
+      begin();
+    };
+    synth.addEventListener("voiceschanged", onVoices);
+    window.setTimeout(function () {
+      synth.removeEventListener("voiceschanged", onVoices);
+      if (!button.classList.contains("is-playing")) begin();
+    }, 500);
+  }
+
   function appendMessage(role, payload) {
     const item = document.createElement("article");
     item.className = "egg-msg egg-msg--" + role;
 
+    const bar = document.createElement("div");
+    bar.className = "egg-msg-bar";
     const who = document.createElement("p");
     who.className = "egg-msg-who";
     who.textContent = role === "user" ? "你" : "蛋頭先生";
-    item.appendChild(who);
+    bar.appendChild(who);
+
+    if (role === "agent") {
+      const speakBtn = document.createElement("button");
+      speakBtn.type = "button";
+      speakBtn.className = "egg-speak";
+      speakBtn.textContent = "朗讀";
+      speakBtn.setAttribute("aria-pressed", "false");
+      speakBtn.setAttribute("aria-label", "朗讀這則回覆");
+      speakBtn.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        speakReply(item, speakBtn, replyPlainText(payload));
+      });
+      bar.appendChild(speakBtn);
+    }
+
+    item.appendChild(bar);
 
     const title = payload.title ? String(payload.title) : "";
     if (title) {
@@ -315,6 +473,7 @@
   function closePanel() {
     if (!panelOpen) return;
     panelOpen = false;
+    stopSpeak();
     setLauncherExpanded(false);
     applyViewportBox();
     launcher.focus();
