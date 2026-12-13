@@ -70,21 +70,30 @@ test("FAQ copy matches official subscription and order pages", () => {
   assert.match(order.answer.links[0].label, /我的訂單/);
 });
 
-test("chat log keeps a readable min-height instead of collapsing to one line", () => {
-  assert.match(CSS, /\.egg-log\s*\{[^}]*min-height:\s*220px/s);
-  assert.match(CSS, /\.egg-stage\s*\{[^}]*max-height:\s*148px/s);
+test("chat log is the only vertical scroller in a column flex panel", () => {
+  assert.match(CSS, /\.egg-panel\s*\{[^}]*flex-direction:\s*column/s);
+  assert.match(CSS, /\.egg-log\s*\{[^}]*flex:\s*1 1 auto/s);
+  assert.match(CSS, /\.egg-log\s*\{[^}]*min-height:\s*0/s);
+  assert.match(CSS, /\.egg-log\s*\{[^}]*overflow-y:\s*auto/s);
+  assert.match(CSS, /\.egg-stage\s*\{[^}]*flex:\s*0 0/s);
+  assert.match(CSS, /100dvh/);
+  assert.match(CSS, /max-height:\s*640px[\s\S]*flex-wrap:\s*nowrap/s);
 });
 
-test("close button stays in the header row above the 3D stage", () => {
-  assert.match(CSS, /\.egg-panel-head\s*\{[^}]*z-index:\s*5/s);
-  assert.match(CSS, /\.egg-close\s*\{[^}]*z-index:\s*6/s);
+test("close control is an in-flow × beside the title, not under the 3D canvas", () => {
+  assert.match(HTML, /aria-label="關閉客服"/);
+  assert.match(HTML, />×<\/button>/);
+  assert.match(HTML, /id="eggPanelTitle">蛋頭先生客服</);
+  assert.match(CSS, /\.egg-panel-head\s*\{[^}]*z-index:\s*2/s);
+  assert.match(CSS, /\.egg-close\s*\{[^}]*z-index:\s*3/s);
   assert.match(CSS, /\.egg-model\s*\{[^}]*pointer-events:\s*none/s);
-  assert.match(HTML, />關閉<\/button>/);
+  assert.match(JS, /visualViewport/);
+  assert.match(JS, /launcher\.focus/);
 });
 
-test("open panel is pinned below the sticky site header with top/bottom", () => {
-  assert.match(CSS, /\.egg-panel\s*\{[^}]*top:\s*max\(72px/s);
-  assert.match(CSS, /\.egg-panel\s*\{[^}]*bottom:\s*max\(12px/s);
+test("open panel stays inside 100dvh and below the sticky site header", () => {
+  assert.match(CSS, /\.egg-panel\s*\{[^}]*top:\s*max\(64px/s);
+  assert.match(CSS, /\.egg-panel\s*\{[^}]*max-height:\s*calc\(100dvh/s);
   assert.match(CSS, /body\.egg-support-open \.site-header\s*\{[^}]*pointer-events:\s*none/s);
   assert.match(HTML, /id="eggClose"/);
 });

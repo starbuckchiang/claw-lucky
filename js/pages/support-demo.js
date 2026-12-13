@@ -22,6 +22,7 @@
   let modelViewerLoaded = null;
   let viewer = null;
   let orbitBound = false;
+  let viewportBound = false;
 
   function fail3dRequested() {
     const params = new URLSearchParams(window.location.search);
@@ -166,6 +167,63 @@
     return modelViewerLoaded;
   }
 
+  function siteHeaderHeight() {
+    const header = document.querySelector(".site-header");
+    return header ? Math.ceil(header.getBoundingClientRect().height) : 64;
+  }
+
+  function applyViewportBox() {
+    if (!panel) return;
+    const vv = window.visualViewport;
+    const keyboardOpen = Boolean(
+      panelOpen && vv && window.innerHeight - vv.height > 80
+    );
+    document.body.classList.toggle("egg-keyboard-open", keyboardOpen);
+    if (!panelOpen) {
+      panel.style.top = "";
+      panel.style.height = "";
+      panel.style.bottom = "";
+      panel.style.maxHeight = "";
+      return;
+    }
+    if (keyboardOpen) {
+      const top = Math.max(8, Math.round(vv.offsetTop + 8));
+      const height = Math.max(240, Math.round(vv.height - 16));
+      panel.style.top = top + "px";
+      panel.style.height = height + "px";
+      panel.style.bottom = "auto";
+      panel.style.maxHeight = height + "px";
+    } else {
+      const top = Math.max(12, siteHeaderHeight() + 8);
+      panel.style.top = top + "px";
+      panel.style.height = "";
+      panel.style.bottom = "";
+      panel.style.maxHeight = "";
+    }
+  }
+
+  function bindViewport() {
+    if (viewportBound) return;
+    viewportBound = true;
+    window.addEventListener("resize", applyViewportBox);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", applyViewportBox);
+      window.visualViewport.addEventListener("scroll", applyViewportBox);
+    }
+  }
+
+  function frameModel() {
+    if (!viewer) return;
+    try {
+      viewer.cameraTarget = "0m 1.25m 0m";
+      viewer.fieldOfView = "52deg";
+      viewer.cameraOrbit = "12deg 68deg 7.4m";
+      if (typeof viewer.jumpCameraToGoal === "function") viewer.jumpCameraToGoal();
+    } catch (err) {
+      /* framing is best-effort */
+    }
+  }
+
   function bindStageOrbit() {
     if (orbitBound) return;
     orbitBound = true;
@@ -207,22 +265,25 @@
     viewer.setAttribute("interaction-prompt", "none");
     viewer.setAttribute("shadow-intensity", "0.6");
     viewer.setAttribute("exposure", "1.1");
-    viewer.setAttribute("camera-orbit", "20deg 72deg 7.2m");
-    viewer.setAttribute("camera-target", "0m 1.05m 0m");
-    viewer.setAttribute("field-of-view", "32deg");
-    viewer.setAttribute("min-camera-orbit", "auto 55deg 4.2m");
-    viewer.setAttribute("max-camera-orbit", "auto 85deg 8.5m");
+    viewer.setAttribute("camera-orbit", "12deg 68deg 7.4m");
+    viewer.setAttribute("camera-target", "0m 1.25m 0m");
+    viewer.setAttribute("field-of-view", "52deg");
+    viewer.setAttribute("min-field-of-view", "28deg");
+    viewer.setAttribute("max-field-of-view", "60deg");
+    viewer.setAttribute("min-camera-orbit", "auto 55deg auto");
+    viewer.setAttribute("max-camera-orbit", "auto 90deg auto");
     viewer.setAttribute("disable-zoom", "");
     viewer.setAttribute("poster", PREVIEW_SRC);
     viewer.setAttribute("loading", "eager");
     viewer.setAttribute("reveal", "auto");
     viewer.className = "egg-model";
     viewer.style.width = "100%";
-    viewer.style.height = "148px";
+    viewer.style.height = "100%";
     viewer.style.pointerEvents = "none";
     viewer.addEventListener("error", function () {
       showPreview("3D 模型載入失敗，改顯示角色預覽圖。文字客服仍可使用。");
     });
+    viewer.addEventListener("load", frameModel);
     stage.replaceChildren(viewer);
     bindStageOrbit();
   }
@@ -244,8 +305,10 @@
     setLauncherExpanded(true);
     if (!logEl.childElementCount) greet();
     loadCharacter();
+    bindViewport();
+    applyViewportBox();
     window.requestAnimationFrame(function () {
-      if (input) input.focus();
+      if (input && window.matchMedia("(min-width: 700px)").matches) input.focus();
     });
   }
 
@@ -253,6 +316,7 @@
     if (!panelOpen) return;
     panelOpen = false;
     setLauncherExpanded(false);
+    applyViewportBox();
     launcher.focus();
   }
 

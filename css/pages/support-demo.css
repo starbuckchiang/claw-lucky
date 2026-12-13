@@ -103,8 +103,9 @@ body.egg-support-open .site-header {
 }
 
 .egg-panel {
+  --egg-stage-size: 168px;
   position: fixed;
-  top: max(72px, env(safe-area-inset-top));
+  top: max(64px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
   z-index: 200;
@@ -112,7 +113,7 @@ body.egg-support-open .site-header {
   flex-direction: column;
   width: min(400px, calc(100vw - 16px));
   height: auto;
-  max-height: none;
+  max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
   background: #fff8ec;
   border: 2px solid rgba(92, 52, 28, 0.16);
   border-radius: 24px;
@@ -122,16 +123,15 @@ body.egg-support-open .site-header {
 
 .egg-panel-head {
   position: relative;
-  z-index: 5;
+  z-index: 2;
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px 10px 14px;
+  padding: 8px 8px 8px 14px;
   background: linear-gradient(180deg, #efdcb6 0%, #e3c78f 100%);
   border-bottom: 1px solid rgba(92, 52, 28, 0.12);
-  isolation: isolate;
   pointer-events: auto;
 }
 
@@ -139,31 +139,26 @@ body.egg-support-open .site-header {
   margin: 0;
   color: #4a2416;
   font-size: 16px;
-}
-
-.egg-panel-kicker {
-  margin: 0;
-  color: #7a3f22;
-  font-size: 12px;
-  font-weight: 700;
+  min-width: 0;
 }
 
 .egg-close {
   position: relative;
-  z-index: 6;
+  z-index: 3;
   flex: 0 0 auto;
-  width: auto;
-  min-width: 64px;
-  min-height: 40px;
-  padding: 8px 14px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 999px;
   background: #7a3f22;
   color: #f7e2b6;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 26px;
+  font-weight: 500;
   line-height: 1;
   box-shadow: none;
   pointer-events: auto;
@@ -178,14 +173,12 @@ body.egg-support-open .site-header {
 .egg-stage {
   position: relative;
   z-index: 0;
-  height: 148px;
-  flex: 0 0 148px;
-  max-height: 148px;
+  flex: 0 0 var(--egg-stage-size);
+  height: var(--egg-stage-size);
+  max-height: var(--egg-stage-size);
   min-height: 0;
   overflow: hidden;
-  contain: paint;
   isolation: isolate;
-  transform: translateZ(0);
   background: radial-gradient(circle at 50% 30%, #fffdf6 0%, #f0ddb4 100%);
   border-bottom: 1px solid rgba(92, 52, 28, 0.1);
 }
@@ -193,8 +186,7 @@ body.egg-support-open .site-header {
 .egg-model {
   display: block;
   width: 100%;
-  height: 148px;
-  max-height: 148px;
+  height: 100%;
   pointer-events: none;
   touch-action: none;
   --poster-color: transparent;
@@ -229,7 +221,8 @@ body.egg-support-open .site-header {
   position: relative;
   z-index: 1;
   flex: 1 1 auto;
-  min-height: 220px;
+  min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 14px 12px 12px;
   display: flex;
@@ -300,6 +293,7 @@ body.egg-support-open .site-header {
 }
 
 .egg-chips {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -327,9 +321,10 @@ body.egg-support-open .site-header {
 }
 
 .egg-form {
+  flex: 0 0 auto;
   display: flex;
   gap: 8px;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  padding: 10px 12px;
   background: #fff8ec;
   border-top: 1px solid rgba(92, 52, 28, 0.1);
 }
@@ -351,32 +346,46 @@ body.egg-support-open .site-header {
 
 @media (max-width: 520px) {
   .egg-panel {
-    top: max(72px, env(safe-area-inset-top));
+    --egg-stage-size: 128px;
     right: 8px;
     left: 8px;
     width: auto;
     bottom: max(8px, env(safe-area-inset-bottom));
-    height: auto;
-    max-height: none;
     border-radius: 20px;
-  }
-
-  .egg-stage,
-  .egg-model {
-    height: 128px;
-    max-height: 128px;
-  }
-
-  .egg-stage {
-    flex-basis: 128px;
-  }
-
-  .egg-log {
-    min-height: 180px;
   }
 
   .egg-launcher {
     right: max(12px, env(safe-area-inset-right));
     bottom: max(12px, env(safe-area-inset-bottom));
   }
+}
+
+@media (max-height: 740px) {
+  .egg-panel {
+    --egg-stage-size: 112px;
+  }
+}
+
+@media (max-height: 640px) {
+  .egg-panel {
+    --egg-stage-size: 84px;
+  }
+
+  .egg-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+}
+
+body.egg-keyboard-open .egg-panel {
+  --egg-stage-size: 72px;
+}
+
+body.egg-keyboard-open .egg-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
