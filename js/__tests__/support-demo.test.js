@@ -75,6 +75,11 @@ test("chat log keeps a readable min-height instead of collapsing to one line", (
   assert.match(CSS, /\.egg-stage\s*\{[^}]*max-height:\s*148px/s);
 });
 
+test("close button stays above the 3D stage", () => {
+  assert.match(CSS, /\.egg-panel-head\s*\{[^}]*z-index:\s*5/s);
+  assert.match(CSS, /\.egg-close\s*\{[^}]*z-index:\s*6/s);
+});
+
 test("FAQ does not invent shop return policy or unknown answers", () => {
   const unknown = Faq.match("今天天氣如何");
   assert.equal(unknown.kind, "unknown");

@@ -172,7 +172,7 @@
     viewer.setAttribute("alt", "可拖曳旋轉的蛋頭先生 3D 模型");
     viewer.setAttribute("camera-controls", "");
     viewer.setAttribute("touch-action", "none");
-    viewer.setAttribute("interaction-prompt", "auto");
+    viewer.setAttribute("interaction-prompt", "none");
     viewer.setAttribute("shadow-intensity", "0.6");
     viewer.setAttribute("exposure", "1.1");
     viewer.setAttribute("camera-orbit", "20deg 68deg 6.6m");

@@ -116,6 +116,9 @@ body.egg-support-open .egg-launcher {
 }
 
 .egg-panel-head {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -123,6 +126,8 @@ body.egg-support-open .egg-launcher {
   padding: 12px 14px;
   background: linear-gradient(180deg, #efdcb6 0%, #e3c78f 100%);
   border-bottom: 1px solid rgba(92, 52, 28, 0.12);
+  isolation: isolate;
+  pointer-events: auto;
 }
 
 .egg-panel-title {
@@ -139,6 +144,8 @@ body.egg-support-open .egg-launcher {
 }
 
 .egg-close {
+  position: relative;
+  z-index: 6;
   width: 36px;
   height: 36px;
   min-width: 0;
@@ -148,6 +155,7 @@ body.egg-support-open .egg-launcher {
   font-size: 20px;
   line-height: 1;
   box-shadow: none;
+  pointer-events: auto;
 }
 
 .egg-close:focus-visible {
