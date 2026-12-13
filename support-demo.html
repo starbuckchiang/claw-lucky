@@ -61,11 +61,8 @@
           <span>模擬 3D 載入失敗（Demo 專用，用來驗收預覽圖備援）</span>
         </label>
         <p class="demo-banner demo-banner-inline">
-          本機沒有 <code>lucky-egg.blend</code>，也沒有 Blender CLI。
-          現在的 <code>./assets/models/lucky-egg.glb</code> 是依黃帽、紫領結、綠色四葉幸運草與展示底座做成的幾何 stand-in，只用來驗收延遲載入與旋轉。
-          拿到原檔後可執行
-          <code>blender --background lucky-egg.blend --python scripts/export-lucky-egg-glb.py</code>
-          只匯出角色與底座，排除攝影機、燈光與背景。
+          目前 <code>./assets/models/lucky-egg.glb</code> 是 Blender 匯出的角色檔（黃帽、帽上四葉幸運草、紫領結、展示底座），沿用相對路徑載入。
+          匯出時底座材質 <code>Honey walnut</code> 沒有帶顏色，本機補上胡桃色，讓木座可見。
         </p>
       </div>
     </section>

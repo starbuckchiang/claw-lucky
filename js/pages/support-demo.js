@@ -215,9 +215,9 @@
   function frameModel() {
     if (!viewer) return;
     try {
-      viewer.cameraTarget = "0m 1.25m 0m";
-      viewer.fieldOfView = "52deg";
-      viewer.cameraOrbit = "12deg 68deg 7.4m";
+      viewer.cameraTarget = "0m 1.15m 0m";
+      viewer.fieldOfView = "36deg";
+      viewer.cameraOrbit = "20deg 78deg 8.2m";
       if (typeof viewer.jumpCameraToGoal === "function") viewer.jumpCameraToGoal();
     } catch (err) {
       /* framing is best-effort */
@@ -263,15 +263,15 @@
     viewer.setAttribute("alt", "可拖曳旋轉的蛋頭先生 3D 模型");
     viewer.setAttribute("touch-action", "none");
     viewer.setAttribute("interaction-prompt", "none");
-    viewer.setAttribute("shadow-intensity", "0.6");
-    viewer.setAttribute("exposure", "1.1");
-    viewer.setAttribute("camera-orbit", "12deg 68deg 7.4m");
-    viewer.setAttribute("camera-target", "0m 1.25m 0m");
-    viewer.setAttribute("field-of-view", "52deg");
-    viewer.setAttribute("min-field-of-view", "28deg");
-    viewer.setAttribute("max-field-of-view", "60deg");
-    viewer.setAttribute("min-camera-orbit", "auto 55deg auto");
-    viewer.setAttribute("max-camera-orbit", "auto 90deg auto");
+    viewer.setAttribute("shadow-intensity", "0.85");
+    viewer.setAttribute("exposure", "0.95");
+    viewer.setAttribute("camera-orbit", "20deg 78deg 8.2m");
+    viewer.setAttribute("camera-target", "0m 1.15m 0m");
+    viewer.setAttribute("field-of-view", "36deg");
+    viewer.setAttribute("min-field-of-view", "24deg");
+    viewer.setAttribute("max-field-of-view", "48deg");
+    viewer.setAttribute("min-camera-orbit", "auto 50deg auto");
+    viewer.setAttribute("max-camera-orbit", "auto 100deg auto");
     viewer.setAttribute("disable-zoom", "");
     viewer.setAttribute("poster", PREVIEW_SRC);
     viewer.setAttribute("loading", "eager");
