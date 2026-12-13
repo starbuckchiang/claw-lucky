@@ -26,6 +26,10 @@ test("support-demo loads the GLB and preview with relative paths", () => {
   assert.match(JS, /const PREVIEW_SRC = "\.\/images\/support\/lucky-egg-preview\.jpg/);
   assert.doesNotMatch(JS, /src\s*=\s*"\/assets\//);
   assert.match(JS, /點開後才載入|loadCharacter|modelAttempted/);
+  assert.match(JS, /egg-stage-poster/);
+  assert.match(JS, /is-pending/);
+  assert.match(CSS, /\.egg-stage-poster/);
+  assert.match(CSS, /\.egg-model\.is-pending/);
 });
 
 test("support-demo does not embed OpenAI keys or production config.js", () => {

@@ -24,6 +24,32 @@
   let orbitBound = false;
   let viewportBound = false;
   let speech = null;
+  let modelLoadTimer = null;
+
+  function assetUrl(relativePath) {
+    try {
+      return new URL(relativePath, window.location.href).href;
+    } catch (err) {
+      return relativePath;
+    }
+  }
+
+  function clearModelLoadTimer() {
+    if (modelLoadTimer) {
+      clearTimeout(modelLoadTimer);
+      modelLoadTimer = null;
+    }
+  }
+
+  function appendStagePoster() {
+    const img = document.createElement("img");
+    img.className = "egg-stage-poster";
+    img.src = PREVIEW_SRC;
+    img.alt = "蛋頭先生預覽圖：黃色帽子、紫色領結、綠色四葉幸運草徽章，站在展示底座上";
+    img.decoding = "async";
+    stage.appendChild(img);
+    return img;
+  }
 
   function fail3dRequested() {
     const params = new URLSearchParams(window.location.search);
@@ -260,6 +286,8 @@
   }
 
   function showPreview(reason) {
+    clearModelLoadTimer();
+    stage.classList.remove("is-model-ready");
     stage.replaceChildren();
     const wrap = document.createElement("div");
     wrap.className = "egg-fallback";
@@ -276,7 +304,10 @@
   }
 
   function showLoading() {
+    clearModelLoadTimer();
+    stage.classList.remove("is-model-ready");
     stage.replaceChildren();
+    appendStagePoster();
     const status = document.createElement("p");
     status.className = "egg-stage-status";
     status.textContent = "正在載入蛋頭先生…";
@@ -384,7 +415,12 @@
   }
 
   function mountViewer() {
-    const src = fail3dRequested() ? "./assets/models/missing-lucky-egg.glb" : MODEL_SRC;
+    const src = fail3dRequested()
+      ? assetUrl("./assets/models/missing-lucky-egg.glb")
+      : assetUrl(MODEL_SRC);
+    stage.classList.remove("is-model-ready");
+    stage.replaceChildren();
+    appendStagePoster();
     viewer = document.createElement("model-viewer");
     viewer.setAttribute("src", src);
     viewer.setAttribute("alt", "可拖曳旋轉的蛋頭先生 3D 模型");
@@ -400,19 +436,30 @@
     viewer.setAttribute("min-camera-orbit", "auto 50deg auto");
     viewer.setAttribute("max-camera-orbit", "auto 100deg auto");
     viewer.setAttribute("disable-zoom", "");
-    viewer.setAttribute("poster", PREVIEW_SRC);
+    viewer.setAttribute("poster", assetUrl(PREVIEW_SRC));
     viewer.setAttribute("loading", "eager");
-    viewer.setAttribute("reveal", "auto");
-    viewer.className = "egg-model";
+    viewer.setAttribute("reveal", "manual");
+    viewer.className = "egg-model is-pending";
     viewer.style.width = "100%";
     viewer.style.height = "100%";
     viewer.style.pointerEvents = "none";
     viewer.addEventListener("error", function () {
       showPreview("3D 模型載入失敗，改顯示角色預覽圖。文字客服仍可使用。");
     });
-    viewer.addEventListener("load", frameModel);
-    stage.replaceChildren(viewer);
+    viewer.addEventListener("load", function () {
+      clearModelLoadTimer();
+      frameModel();
+      if (typeof viewer.dismissPoster === "function") viewer.dismissPoster();
+      viewer.classList.remove("is-pending");
+      stage.classList.add("is-model-ready");
+    });
+    stage.appendChild(viewer);
     bindStageOrbit();
+    clearModelLoadTimer();
+    modelLoadTimer = setTimeout(function () {
+      if (!viewer || stage.classList.contains("is-model-ready")) return;
+      showPreview("3D 模型載入較慢，先顯示角色預覽圖。文字客服仍可使用。");
+    }, 12000);
   }
 
   function loadCharacter() {

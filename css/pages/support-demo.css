@@ -184,12 +184,39 @@ body.egg-support-open .site-header {
 }
 
 .egg-model {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   pointer-events: none;
   touch-action: none;
+  opacity: 1;
   --poster-color: transparent;
+}
+
+.egg-model.is-pending {
+  opacity: 0;
+}
+
+.egg-stage-poster {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  width: min(132px, 78%);
+  height: min(132px, 92%);
+  transform: translate(-50%, -50%);
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.egg-stage.is-model-ready .egg-stage-poster {
+  opacity: 0;
+}
+
+.egg-stage.is-model-ready .egg-model {
+  z-index: 2;
 }
 
 .egg-stage-status,
@@ -199,6 +226,17 @@ body.egg-support-open .site-header {
   color: #7a3f22;
   font-size: 12px;
   text-align: center;
+}
+
+.egg-stage-status {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  padding: 0 8px;
+  font-size: 11px;
+  pointer-events: none;
 }
 
 .egg-fallback {
