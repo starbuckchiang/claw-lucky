@@ -75,15 +75,17 @@ test("chat log keeps a readable min-height instead of collapsing to one line", (
   assert.match(CSS, /\.egg-stage\s*\{[^}]*max-height:\s*148px/s);
 });
 
-test("close button stays above the 3D stage", () => {
+test("close button stays in the header row above the 3D stage", () => {
   assert.match(CSS, /\.egg-panel-head\s*\{[^}]*z-index:\s*5/s);
-  assert.match(CSS, /\.egg-close\s*\{[^}]*z-index:\s*30/s);
+  assert.match(CSS, /\.egg-close\s*\{[^}]*z-index:\s*6/s);
+  assert.match(CSS, /\.egg-model\s*\{[^}]*pointer-events:\s*none/s);
+  assert.match(HTML, />關閉<\/button>/);
 });
 
-test("open panel does not put the close button under the sticky site header", () => {
-  assert.match(CSS, /--egg-header-gap:\s*72px/);
+test("open panel is pinned below the sticky site header with top/bottom", () => {
+  assert.match(CSS, /\.egg-panel\s*\{[^}]*top:\s*max\(72px/s);
+  assert.match(CSS, /\.egg-panel\s*\{[^}]*bottom:\s*max\(12px/s);
   assert.match(CSS, /body\.egg-support-open \.site-header\s*\{[^}]*pointer-events:\s*none/s);
-  assert.match(JS, /pointerdown/);
   assert.match(HTML, /id="eggClose"/);
 });
 

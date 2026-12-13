@@ -21,6 +21,7 @@
   let modelAttempted = false;
   let modelViewerLoaded = null;
   let viewer = null;
+  let orbitBound = false;
 
   function fail3dRequested() {
     const params = new URLSearchParams(window.location.search);
@@ -165,21 +166,52 @@
     return modelViewerLoaded;
   }
 
+  function bindStageOrbit() {
+    if (orbitBound) return;
+    orbitBound = true;
+    let dragging = false;
+    let lastX = 0;
+    stage.addEventListener("pointerdown", function (event) {
+      if (!viewer || event.button) return;
+      dragging = true;
+      lastX = event.clientX;
+      try {
+        stage.setPointerCapture(event.pointerId);
+      } catch (err) {
+        /* ignore */
+      }
+    });
+    stage.addEventListener("pointermove", function (event) {
+      if (!dragging || !viewer || typeof viewer.getCameraOrbit !== "function") return;
+      const dx = event.clientX - lastX;
+      lastX = event.clientX;
+      const orbit = viewer.getCameraOrbit();
+      const theta = (orbit.theta * 180) / Math.PI + dx * 0.45;
+      const phi = (orbit.phi * 180) / Math.PI;
+      viewer.cameraOrbit = theta + "deg " + phi + "deg " + orbit.radius + "m";
+      if (typeof viewer.jumpCameraToGoal === "function") viewer.jumpCameraToGoal();
+    });
+    function stopDrag() {
+      dragging = false;
+    }
+    stage.addEventListener("pointerup", stopDrag);
+    stage.addEventListener("pointercancel", stopDrag);
+  }
+
   function mountViewer() {
     const src = fail3dRequested() ? "./assets/models/missing-lucky-egg.glb" : MODEL_SRC;
     viewer = document.createElement("model-viewer");
     viewer.setAttribute("src", src);
     viewer.setAttribute("alt", "可拖曳旋轉的蛋頭先生 3D 模型");
-    viewer.setAttribute("camera-controls", "");
     viewer.setAttribute("touch-action", "none");
     viewer.setAttribute("interaction-prompt", "none");
     viewer.setAttribute("shadow-intensity", "0.6");
     viewer.setAttribute("exposure", "1.1");
-    viewer.setAttribute("camera-orbit", "20deg 68deg 6.6m");
-    viewer.setAttribute("camera-target", "0m 1.15m 0m");
-    viewer.setAttribute("field-of-view", "28deg");
+    viewer.setAttribute("camera-orbit", "20deg 72deg 7.2m");
+    viewer.setAttribute("camera-target", "0m 1.05m 0m");
+    viewer.setAttribute("field-of-view", "32deg");
     viewer.setAttribute("min-camera-orbit", "auto 55deg 4.2m");
-    viewer.setAttribute("max-camera-orbit", "auto 85deg 7.5m");
+    viewer.setAttribute("max-camera-orbit", "auto 85deg 8.5m");
     viewer.setAttribute("disable-zoom", "");
     viewer.setAttribute("poster", PREVIEW_SRC);
     viewer.setAttribute("loading", "eager");
@@ -187,10 +219,12 @@
     viewer.className = "egg-model";
     viewer.style.width = "100%";
     viewer.style.height = "148px";
+    viewer.style.pointerEvents = "none";
     viewer.addEventListener("error", function () {
       showPreview("3D 模型載入失敗，改顯示角色預覽圖。文字客服仍可使用。");
     });
     stage.replaceChildren(viewer);
+    bindStageOrbit();
   }
 
   function loadCharacter() {
@@ -228,31 +262,11 @@
   }
 
   launcher.addEventListener("click", togglePanel);
-  closeBtn.addEventListener("click", closePanel);
-
-  function hitCloseControl(event) {
-    const rect = closeBtn.getBoundingClientRect();
-    const pad = 12;
-    return (
-      event.clientX >= rect.left - pad &&
-      event.clientX <= rect.right + pad &&
-      event.clientY >= rect.top - pad &&
-      event.clientY <= rect.bottom + pad
-    );
-  }
-
-  document.addEventListener(
-    "pointerdown",
-    function (event) {
-      if (!panelOpen) return;
-      if (event.target === closeBtn || closeBtn.contains(event.target) || hitCloseControl(event)) {
-        event.preventDefault();
-        event.stopPropagation();
-        closePanel();
-      }
-    },
-    true
-  );
+  closeBtn.addEventListener("click", function (event) {
+    event.preventDefault();
+    event.stopPropagation();
+    closePanel();
+  });
 
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && panelOpen) closePanel();
