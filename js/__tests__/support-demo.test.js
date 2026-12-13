@@ -28,20 +28,25 @@ test("support-demo loads the GLB and preview with relative paths", () => {
   assert.match(JS, /點開後才載入|loadCharacter|modelAttempted/);
 });
 
-test("support-demo does not add AI, payment, or new Supabase Functions", () => {
-  assert.doesNotMatch(HTML, /supabase/i);
+test("support-demo does not embed OpenAI keys or production config.js", () => {
   assert.doesNotMatch(HTML, /openai|anthropic|webkitSpeech|stripe|newebpay|paypal\.com\/sdk/i);
-  assert.doesNotMatch(JS, /supabase|functions\/v1|openai|anthropic|webkitSpeechRecognition/i);
+  assert.doesNotMatch(HTML, /src=["']\.\/config\.js["']/);
+  assert.doesNotMatch(JS, /OPENAI_API_KEY|sk-/);
+  assert.doesNotMatch(JS, /umtqpstacjdwxcvcirbl/);
+  assert.match(HTML, /support-demo-tts-config\.js/);
 });
 
-test("FAQ replies use built-in zh-TW speech synthesis beside each agent answer", () => {
-  assert.match(JS, /speechSynthesis/);
-  assert.match(JS, /zh-TW/);
+test("FAQ replies send approved speech ids to Sandbox TTS, never raw text", () => {
+  assert.match(JS, /JSON\.stringify\(\{ id: speechId \}\)/);
+  assert.match(JS, /aqdjbssfczsmruntinne|SupportDemoTts/);
   assert.match(JS, /朗讀/);
   assert.match(JS, /stopSpeak/);
   assert.match(JS, /closePanel[\s\S]*stopSpeak/s);
+  assert.match(JS, /AI 合成語音/);
   assert.match(CSS, /\.egg-speak/);
   assert.doesNotMatch(HTML, /speechSynthesis|webkitSpeech/i);
+  assert.equal(typeof Faq.getApprovedSpeech("subscription"), "object");
+  assert.equal(Faq.getApprovedSpeech("not-real"), null);
 });
 
 test("FAQ answers keep gift shipping and shop shipping separate", () => {

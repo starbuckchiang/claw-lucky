@@ -154,6 +154,53 @@
     source: null
   };
 
+  const GREET = {
+    title: "嗨，我是蛋頭先生",
+    paragraphs: [
+      "這是獨立 FAQ 客服 Demo。點快捷問題，或自己打字。朗讀只會播出已核准的 FAQ 文案。",
+      "費用與政策只回答 repo 裡寫得到的正式文案。首購贈品運費和商城運費會分開說明。"
+    ]
+  };
+
+  const SPLIT_SHIPPING_INTRO = {
+    title: "運費要分成兩種來看",
+    paragraphs: ["repo 裡首購贈品運費和商城運費是兩筆不同規則，我分開回答，不互相套用。"]
+  };
+
+  function speechText(payload) {
+    const parts = [];
+    if (payload && payload.title) parts.push(String(payload.title));
+    ((payload && payload.paragraphs) || []).forEach(function (text) {
+      parts.push(String(text));
+    });
+    ((payload && payload.links) || []).forEach(function (link) {
+      if (link && link.label) parts.push(String(link.label));
+    });
+    return parts
+      .map(function (part) {
+        return String(part).replace(/[。．.]+$/g, "").trim();
+      })
+      .filter(Boolean)
+      .join("。");
+  }
+
+  function approvedSpeechMap() {
+    const map = {
+      greet: GREET,
+      "split-shipping-intro": SPLIT_SHIPPING_INTRO
+    };
+    TOPICS.forEach(function (topic) {
+      map[topic.id] = topic.answer;
+    });
+    return map;
+  }
+
+  function getApprovedSpeech(id) {
+    const key = String(id || "");
+    const map = approvedSpeechMap();
+    return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : null;
+  }
+
   function normalize(text) {
     return String(text || "")
       .trim()
@@ -275,6 +322,11 @@
     CONTACT_PHONE,
     TOPICS,
     UNKNOWN,
+    GREET,
+    SPLIT_SHIPPING_INTRO,
+    speechText,
+    approvedSpeechMap,
+    getApprovedSpeech,
     match,
     findTopic
   };

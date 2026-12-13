@@ -55,6 +55,7 @@
           <li>快捷問題：訂閱、桌布額度、首購贈品、首購贈品運費、商城運費、退款、查訂單。也可手動輸入。</li>
           <li>「查訂單」會連到現有會員訂單頁 <code>./orders.html</code>。</li>
           <li>勾選下方選項，或打開 <a href="./support-demo.html?fail3d=1">?fail3d=1</a>，確認 3D 失敗時改顯示預覽圖，文字客服仍可用。</li>
+          <li>已核准 FAQ 回覆旁可「朗讀」。語音走 Sandbox <code>support-tts</code>，只送回覆 ID，不送任意文字。失敗時文字 FAQ 仍可看。</li>
         </ul>
         <label class="demo-fail-row">
           <input type="checkbox" id="eggFail3dToggle" />
@@ -96,6 +97,7 @@
   </aside>
 
   <script src="./js/pages/support-demo-faq.js"></script>
-  <script src="./js/pages/support-demo.js?v=speak1"></script>
+  <script src="./js/pages/support-demo-tts-config.js"></script>
+  <script src="./js/pages/support-demo.js?v=tts-sandbox1"></script>
 </body>
 </html>

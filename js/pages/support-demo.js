@@ -23,7 +23,7 @@
   let viewer = null;
   let orbitBound = false;
   let viewportBound = false;
-  let speakingItem = null;
+  let speech = null;
 
   function fail3dRequested() {
     const params = new URLSearchParams(window.location.search);
@@ -38,44 +38,26 @@
     document.body.classList.toggle("egg-support-open", open);
   }
 
-  function replyPlainText(payload) {
-    const parts = [];
-    if (payload.title) parts.push(String(payload.title));
-    (payload.paragraphs || []).forEach(function (text) {
-      parts.push(String(text));
-    });
-    if (payload.links && payload.links.length) {
-      payload.links.forEach(function (link) {
-        if (link.label) parts.push(String(link.label));
-      });
+  function ttsRequest(speechId, signal) {
+    const params = new URLSearchParams(window.location.search);
+    const loopback = /^(127\.0\.0\.1|localhost)$/.test(window.location.hostname);
+    const forceLocal = params.get("tts") === "local" || loopback;
+    const cfg = window.SupportDemoTts || {};
+    const headers = { "Content-Type": "application/json" };
+    let url = "./api/support-tts";
+    if (!forceLocal && cfg.url) {
+      url = cfg.url;
+      if (cfg.anonKey) {
+        headers.Authorization = "Bearer " + cfg.anonKey;
+        headers.apikey = cfg.anonKey;
+      }
     }
-    return parts
-      .map(function (part) {
-        return String(part).replace(/[。．.]+$/g, "").trim();
-      })
-      .filter(Boolean)
-      .join("。");
-  }
-
-  function pickZhTwVoice() {
-    const synth = window.speechSynthesis;
-    if (!synth || typeof synth.getVoices !== "function") return null;
-    const voices = synth.getVoices() || [];
-    const score = function (voice) {
-      const lang = String(voice.lang || "").toLowerCase().replace(/_/g, "-");
-      if (lang === "zh-tw") return 0;
-      if (lang.indexOf("zh-hant") === 0) return 1;
-      if (lang === "zh-hk") return 2;
-      if (lang.indexOf("zh") === 0) return 3;
-      return 9;
-    };
-    return voices
-      .filter(function (voice) {
-        return score(voice) < 9;
-      })
-      .sort(function (a, b) {
-        return score(a) - score(b);
-      })[0] || null;
+    return fetch(url, {
+      method: "POST",
+      headers: headers,
+      body: JSON.stringify({ id: speechId }),
+      signal: signal
+    });
   }
 
   function resetSpeakButtons() {
@@ -88,14 +70,12 @@
   }
 
   function stopSpeak() {
-    speakingItem = null;
-    const synth = window.speechSynthesis;
-    if (synth) {
-      try {
-        synth.cancel();
-      } catch (err) {
-        /* ignore */
-      }
+    const active = speech;
+    speech = null;
+    if (active) {
+      active.controller.abort();
+      active.audio.pause();
+      if (active.url) URL.revokeObjectURL(active.url);
     }
     resetSpeakButtons();
   }
@@ -110,73 +90,71 @@
     hint.textContent = message;
   }
 
-  function startUtterance(item, button, text, voice) {
-    const synth = window.speechSynthesis;
-    const Utterance = window.SpeechSynthesisUtterance;
-    if (!synth || typeof Utterance !== "function") {
-      showSpeakHint(item, "這個瀏覽器沒有語音合成，文字回覆仍可看。");
-      return;
-    }
-    const utter = new Utterance(text);
-    utter.lang = (voice && voice.lang) || "zh-TW";
-    if (voice) utter.voice = voice;
-    utter.onend = function () {
-      if (speakingItem === item) stopSpeak();
-    };
-    utter.onerror = function () {
-      if (speakingItem === item) stopSpeak();
-    };
-    speakingItem = item;
-    button.classList.add("is-playing");
-    button.textContent = "停止";
-    button.setAttribute("aria-pressed", "true");
-    button.setAttribute("aria-label", "停止朗讀");
-    synth.speak(utter);
-  }
-
-  function speakReply(item, button, text) {
-    const synth = window.speechSynthesis;
-    if (!synth) {
-      showSpeakHint(item, "這個瀏覽器沒有語音合成，文字回覆仍可看。");
-      return;
-    }
-    if (button.classList.contains("is-playing")) {
+  async function speakReply(item, button, speechId) {
+    if (speech && speech.item === item) {
       stopSpeak();
       return;
     }
     stopSpeak();
-
-    const begin = function () {
-      const voice = pickZhTwVoice();
-      const voices = typeof synth.getVoices === "function" ? synth.getVoices() || [] : [];
-      if (!voice) {
-        showSpeakHint(
-          item,
-          voices.length
-            ? "沒有可用的中文語音，文字回覆仍可看。"
-            : "這個瀏覽器沒有語音合成，文字回覆仍可看。"
-        );
-        return;
+    const active = { item, controller: new AbortController(), audio: new Audio(), url: null };
+    speech = active;
+    button.classList.add("is-playing");
+    button.textContent = "取消朗讀";
+    button.setAttribute("aria-label", "取消朗讀");
+    button.setAttribute("aria-pressed", "true");
+    showSpeakHint(item, "正在產生 AI 語音…");
+    try {
+      const response = await ttsRequest(speechId, active.controller.signal);
+      if (!response.ok) throw new Error("Speech request failed");
+      const blob = await response.blob();
+      if (speech !== active) return;
+      active.url = URL.createObjectURL(blob);
+      active.audio.src = active.url;
+      active.audio.onended = () => {
+        if (speech === active) stopSpeak();
+      };
+      active.audio.onerror = () => {
+        if (speech !== active) return;
+        stopSpeak();
+        showSpeakHint(item, "語音播放失敗，請重試。");
+      };
+      showSpeakHint(item, "AI 合成語音");
+      button.textContent = "停止";
+      button.setAttribute("aria-label", "停止朗讀");
+      try {
+        await active.audio.play();
+      } catch (error) {
+        if (error.name !== "NotAllowedError") throw error;
+        if (speech !== active) return;
+        button.textContent = "播放 AI 語音";
+        button.setAttribute("aria-label", "播放 AI 語音");
+        button.setAttribute("aria-pressed", "false");
+        showSpeakHint(item, "語音已備妥，請點播放。");
+        button.addEventListener("click", async function playReady(event) {
+          if (speech !== active) return;
+          event.stopImmediatePropagation();
+          try {
+            await active.audio.play();
+            if (speech !== active) return;
+            button.textContent = "停止";
+            button.setAttribute("aria-label", "停止朗讀");
+            button.setAttribute("aria-pressed", "true");
+            showSpeakHint(item, "AI 合成語音");
+          } catch {
+            if (speech !== active) return;
+            stopSpeak();
+            showSpeakHint(item, "語音播放失敗，請重試。");
+          }
+        }, { capture: true, once: true, signal: active.controller.signal });
       }
-      startUtterance(item, button, text, voice);
-    };
-
-    if ((synth.getVoices() || []).length) {
-      begin();
-      return;
+    } catch {
+      if (speech !== active) return;
+      stopSpeak();
+      showSpeakHint(item, "語音暫時無法使用，請稍後重試。");
     }
-    const onVoices = function () {
-      synth.removeEventListener("voiceschanged", onVoices);
-      begin();
-    };
-    synth.addEventListener("voiceschanged", onVoices);
-    window.setTimeout(function () {
-      synth.removeEventListener("voiceschanged", onVoices);
-      if (!button.classList.contains("is-playing")) begin();
-    }, 500);
   }
 
-  function appendMessage(role, payload) {
+  function appendMessage(role, payload, speechId) {
     const item = document.createElement("article");
     item.className = "egg-msg egg-msg--" + role;
 
@@ -187,7 +165,7 @@
     who.textContent = role === "user" ? "你" : "蛋頭先生";
     bar.appendChild(who);
 
-    if (role === "agent") {
+    if (role === "agent" && speechId) {
       const speakBtn = document.createElement("button");
       speakBtn.type = "button";
       speakBtn.className = "egg-speak";
@@ -197,7 +175,7 @@
       speakBtn.addEventListener("click", function (event) {
         event.preventDefault();
         event.stopPropagation();
-        speakReply(item, speakBtn, replyPlainText(payload));
+        speakReply(item, speakBtn, speechId);
       });
       bar.appendChild(speakBtn);
     }
@@ -236,13 +214,7 @@
   }
 
   function greet() {
-    appendMessage("agent", {
-      title: "嗨，我是蛋頭先生",
-      paragraphs: [
-        "這是本機 FAQ 客服 Demo，沒有接 AI、語音或新的後端。點快捷問題，或自己打字。",
-        "費用與政策只回答 repo 裡寫得到的正式文案。首購贈品運費和商城運費會分開說明。"
-      ]
-    });
+    appendMessage("agent", Faq.GREET, "greet");
   }
 
   function renderChips() {
@@ -274,17 +246,14 @@
 
     const result = replyFor(text, options);
     if (result.kind === "split-shipping") {
-      appendMessage("agent", {
-        title: "運費要分成兩種來看",
-        paragraphs: ["repo 裡首購贈品運費和商城運費是兩筆不同規則，我分開回答，不互相套用。"]
-      });
+      appendMessage("agent", Faq.SPLIT_SHIPPING_INTRO, "split-shipping-intro");
       result.topics.forEach(function (topic) {
-        appendMessage("agent", topic.answer);
+        appendMessage("agent", topic.answer, topic.id);
       });
       return;
     }
     if (result.kind === "single" && result.topics[0]) {
-      appendMessage("agent", result.topics[0].answer);
+      appendMessage("agent", result.topics[0].answer, result.topics[0].id);
       return;
     }
     appendMessage("agent", result.answer || Faq.UNKNOWN);
