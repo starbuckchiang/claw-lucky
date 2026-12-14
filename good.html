@@ -7,7 +7,8 @@
   <title>Lucky Shop｜好運選物店</title>
 
   <link rel="stylesheet" href="./css/base.css" />
-  <link rel="stylesheet" href="./css/shop/good.css?v=20260706" />
+  <link rel="stylesheet" href="./css/shop/good.css?v=20261214-egg1" />
+  <link rel="stylesheet" href="./css/pages/support-demo.css?v=shop1" />
 </head>
 
 <body>
@@ -57,9 +58,11 @@
 
     <button
       class="good-btn good-btn-secondary"
-      id="askShopkeeperBtn">
+      id="askShopkeeperBtn"
+      type="button"
+      data-open-egg-support>
 
-      💬 問店長
+      問蛋頭先生
 
     </button>
 
@@ -119,19 +122,11 @@
     <section class="good-section">
       <div class="good-shopkeeper">
         <div class="good-shopkeeper-bubble">
-          <h2 class="good-section-title">🦎 Lucky 店長</h2>
+          <h2 class="good-section-title">蛋頭先生客服</h2>
           <p>
-            歡迎光臨。今天想找送禮小物、收藏周邊，還是想查詢訂單呢？
-            之後我可以幫你推薦商品、查付款狀態與物流進度。
+            嗨，我是蛋頭先生！可以問我商城運費、首購贈品、訂閱方案或桌布額度。
+            想查看訂單或出貨進度，請登入後前往<a href="./orders.html">『我的訂單』</a>。
           </p>
-        </div>
-
-        <div class="good-robot-card">
-          <h3 class="good-robot-title">Robot 客服規劃</h3>
-          <p class="good-robot-text">
-            支援商品推薦、訂單查詢、付款狀態、物流進度、退換貨說明與轉人工服務。
-          </p>
-          <button class="good-btn good-btn-secondary" type="button">店長準備中</button>
         </div>
       </div>
     </section>
@@ -140,9 +135,39 @@
       Lucky Shop 目前為前端展示版。金流、物流、訂單系統將於下一階段串接。
     </footer>
 
-    <button class="good-floating-robot" type="button" aria-label="問店長">
-      🦎
+    <button
+      class="egg-launcher"
+      id="eggLauncher"
+      type="button"
+      aria-controls="eggPanel"
+      aria-expanded="false"
+      aria-label="開啟蛋頭先生客服"
+    >
+      <img src="./images/support/lucky-egg-preview.jpg?v=eggposter3" alt="" width="64" height="64" />
+      <span class="egg-launcher-label">客服</span>
     </button>
+
+    <aside class="egg-panel" id="eggPanel" hidden role="dialog" aria-labelledby="eggPanelTitle">
+      <div class="egg-panel-head">
+        <h2 class="egg-panel-title" id="eggPanelTitle">蛋頭先生客服</h2>
+        <button class="egg-close" id="eggClose" type="button" aria-label="關閉客服">×</button>
+      </div>
+      <div class="egg-stage" id="eggStage" aria-live="polite">
+        <img
+          class="egg-stage-poster"
+          src="./images/support/lucky-egg-preview.jpg?v=eggposter3"
+          alt="蛋頭先生預覽圖：黃色帽子、紫色領結、綠色四葉幸運草徽章，站在展示底座上"
+          decoding="async"
+        />
+      </div>
+      <div class="egg-log" id="eggLog" role="log" aria-live="polite"></div>
+      <div class="egg-chips" id="eggChips" aria-label="快捷問題"></div>
+      <form class="egg-form" id="eggForm">
+        <label class="visually-hidden" for="eggInput">輸入問題</label>
+        <input id="eggInput" type="text" maxlength="200" autocomplete="off" placeholder="輸入問題，例如：商城運費多少？" />
+        <button class="btn" type="submit">送出</button>
+      </form>
+    </aside>
 
 <!-- Supabase -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -159,7 +184,10 @@
 
 <!-- Shop -->
     <script src="./js/shop/shop-api.js?v=20260817-1"></script>
-    <script src="./js/shop/good.js?v=20260706"></script>
+    <script src="./js/shop/good.js?v=20261214-egg1"></script>
+    <script src="./js/pages/support-demo-faq.js?v=shop1"></script>
+    <script src="./js/pages/support-demo-tts-config.js?v=shop1"></script>
+    <script src="./js/pages/support-demo.js?v=shop1"></script>
 
   </main>
 </body>

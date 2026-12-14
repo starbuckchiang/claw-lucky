@@ -443,9 +443,18 @@ body {
   }
 
   .good-shopkeeper {
-    grid-template-columns: 1.2fr 0.8fr;
+    grid-template-columns: 1fr;
     align-items: stretch;
   }
+}
+
+body.egg-support-open .good-nav {
+  pointer-events: none;
+}
+
+.good-shopkeeper-bubble a {
+  color: var(--shop-brown-dark);
+  font-weight: 800;
 }
 @media (min-width:768px){
 .good-hero{
