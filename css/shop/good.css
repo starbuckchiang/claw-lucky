@@ -44,6 +44,7 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   padding: 12px 14px;
   margin-bottom: 14px;
@@ -54,14 +55,54 @@ body {
   box-shadow: 0 8px 20px rgba(30, 16, 9, 0.16);
 }
 
+.good-nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.good-nav-back {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #fff8ec;
+  border: 1px solid var(--shop-line);
+  color: var(--shop-brown-dark);
+  text-decoration: none;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1;
+}
+
 .good-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
+  background: #fff8ec;
+  border: 1px solid var(--shop-line);
   font-weight: 900;
   color: var(--shop-brown-dark);
   letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.good-logo-mark {
+  font-size: 16px;
+  line-height: 1;
 }
 
 .good-nav-links {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
   font-size: 13px;
 }

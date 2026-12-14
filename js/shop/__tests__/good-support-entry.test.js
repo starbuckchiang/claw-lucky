@@ -30,6 +30,13 @@ test("shop footer stays; unlock step 3 says checkout is available", () => {
   assert.doesNotMatch(HTML, /未來可串接金流與物流，完成下單與出貨。/);
 });
 
+test("shop header keeps the checkout-agent brand and 我的訂單 link", () => {
+  assert.match(HTML, /class="good-nav-back"/);
+  assert.match(HTML, /href="\.\/claw-lucky-home\.html"/);
+  assert.match(HTML, /good-logo-mark/);
+  assert.match(HTML, /href="\.\/orders\.html">查看我的訂單</);
+});
+
 test("shop floating entry is the egg icon and opens the in-page panel", () => {
   assert.match(HTML, /id="eggLauncher"/);
   assert.match(HTML, /aria-label="開啟蛋頭先生客服"/);
