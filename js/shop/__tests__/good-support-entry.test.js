@@ -7,6 +7,7 @@ const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..", "..", "..");
 const HTML = fs.readFileSync(path.join(ROOT, "good.html"), "utf8");
+const CSS = fs.readFileSync(path.join(ROOT, "css", "shop", "good.css"), "utf8");
 const JS = fs.readFileSync(path.join(ROOT, "js", "shop", "good.js"), "utf8");
 const WIDGET = fs.readFileSync(path.join(ROOT, "js", "pages", "support-demo.js"), "utf8");
 const HOME = fs.readFileSync(path.join(ROOT, "claw-lucky-home.html"), "utf8");
@@ -28,6 +29,24 @@ test("shop footer stays; unlock step 3 says checkout is available", () => {
   assert.match(HTML, /Lucky Shop 目前為前端展示版。金流、物流、訂單系統將於下一階段串接。/);
   assert.match(HTML, /解鎖後可加入購物車並結帳下單。/);
   assert.doesNotMatch(HTML, /未來可串接金流與物流，完成下單與出貨。/);
+});
+
+test("desktop shop hero is capped so the poster does not fill a 100% zoom viewport", () => {
+  assert.match(CSS, /\.good-hero-image\s*\{[\s\S]*?max-height:\s*min\(70vh,\s*600px\)/);
+  assert.match(CSS, /@media \(min-width: 768px\)[\s\S]*?\.good-hero \{[\s\S]*?max-width:\s*480px/);
+  assert.doesNotMatch(CSS, /min-height:\s*680px/);
+  assert.doesNotMatch(CSS, /min-height:\s*640px/);
+});
+
+test("product thumbnails stay inside the card instead of native image size", () => {
+  assert.match(CSS, /\.good-product-image \{[\s\S]*?height:\s*148px/);
+  assert.match(CSS, /\.good-product-image img \{[\s\S]*?object-fit:\s*cover/);
+});
+
+test("intro card title is not the old 54px desktop billboard", () => {
+  assert.match(CSS, /\.good-intro \.good-title\{[\s\S]*?font-size:24px/);
+  assert.match(CSS, /@media \(min-width: 768px\)[\s\S]*?\.good-intro \.good-title \{[\s\S]*?font-size:\s*28px/);
+  assert.doesNotMatch(CSS, /font-size:\s*54px/);
 });
 
 test("shop header keeps the checkout-agent brand and 我的訂單 link", () => {
