@@ -460,9 +460,17 @@ body {
   }
 
   .good-hero {
-    min-height: 640px;
-    padding: 36px;
-    background-position: center;
+    min-height: 0;
+    padding: 0;
+    max-width: 480px;
+    margin-inline: auto;
+  }
+
+  .good-hero-image {
+    width: 100%;
+    height: auto;
+    max-height: min(70vh, 600px);
+    object-fit: contain;
   }
 
   .good-hero-content {
@@ -496,10 +504,4 @@ body.egg-support-open .good-nav {
 .good-shopkeeper-bubble a {
   color: var(--shop-brown-dark);
   font-weight: 800;
-}
-@media (min-width:768px){
-.good-hero{
-    min-height:680px;
-}
-
 }
