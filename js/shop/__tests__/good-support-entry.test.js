@@ -38,6 +38,11 @@ test("desktop shop hero is capped so the poster does not fill a 100% zoom viewpo
   assert.doesNotMatch(CSS, /min-height:\s*640px/);
 });
 
+test("product thumbnails stay inside the card instead of native image size", () => {
+  assert.match(CSS, /\.good-product-image \{[\s\S]*?height:\s*148px/);
+  assert.match(CSS, /\.good-product-image img \{[\s\S]*?object-fit:\s*cover/);
+});
+
 test("intro card title is not the old 54px desktop billboard", () => {
   assert.match(CSS, /\.good-intro \.good-title\{[\s\S]*?font-size:24px/);
   assert.match(CSS, /@media \(min-width: 768px\)[\s\S]*?\.good-intro \.good-title \{[\s\S]*?font-size:\s*28px/);

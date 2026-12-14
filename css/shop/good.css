@@ -286,7 +286,9 @@ body {
 }
 
 .good-product-image {
-  aspect-ratio: 4 / 3;
+  width: 100%;
+  height: 148px;
+  overflow: hidden;
   background: linear-gradient(180deg, #ead3a4, #9a6537);
   display: flex;
   align-items: center;
@@ -294,6 +296,23 @@ body {
   color: #fff8e7;
   font-weight: 900;
   font-size: 18px;
+}
+
+.good-product-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.good-product-image-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  text-align: center;
 }
 
 .good-product-body {
