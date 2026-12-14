@@ -76,6 +76,16 @@ function createWalletOpsRepositoryFromSupabaseClient({ supabaseClient }) {
 
       if (error) throw error;
       return Array.isArray(data) ? data[0] : data;
+    },
+
+    async claimWatchAdReward({ userId, idempotencyKey }) {
+      const { data, error } = await supabaseClient.rpc("claim_watch_ad_reward", {
+        p_user_id: userId,
+        p_idempotency_key: idempotencyKey
+      });
+
+      if (error) throw error;
+      return Array.isArray(data) ? data[0] : data;
     }
   };
 }

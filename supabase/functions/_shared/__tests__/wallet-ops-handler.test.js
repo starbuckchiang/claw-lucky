@@ -7,11 +7,14 @@ const {
   handleEnsureUserRequest,
   handleGachaDrawRequest,
   handleGiftRedeemRequest,
+  handleWatchAdRewardRequest,
   validateEnsureUserRequestShape,
   validateGachaDrawRequestShape,
   validateGiftRedeemRequestShape,
+  validateWatchAdRewardRequestShape,
   classifyGachaFailureReason,
   classifyGiftFailureReason,
+  classifyWatchAdFailureReason,
   toHttpStatus
 } = require("../wallet-ops-handler");
 
@@ -21,7 +24,7 @@ function authenticatedUser(id = "11111111-1111-1111-1111-111111111111") {
 
 function createFakeRepository(overrides = {}) {
   const calls = {};
-  const methods = ["ensureUser", "claimGachaDraw", "redeemGift"];
+  const methods = ["ensureUser", "claimGachaDraw", "redeemGift", "claimWatchAdReward"];
   const repo = { calls };
 
   for (const method of methods) {
@@ -44,7 +47,8 @@ function createFakeRepository(overrides = {}) {
 const OWNER_ID_ROUTES = [
   { name: "ensure-user", handler: handleEnsureUserRequest, body: {} },
   { name: "gacha-draw", handler: handleGachaDrawRequest, body: { idempotencyKey: "k-1" } },
-  { name: "gift-redeem", handler: handleGiftRedeemRequest, body: { giftId: "g-1", idempotencyKey: "k-1" } }
+  { name: "gift-redeem", handler: handleGiftRedeemRequest, body: { giftId: "g-1", idempotencyKey: "k-1" } },
+  { name: "watch-ad", handler: handleWatchAdRewardRequest, body: { idempotencyKey: "k-1" } }
 ];
 
 for (const route of OWNER_ID_ROUTES) {
@@ -437,6 +441,32 @@ test("classifyGiftFailureReason: fixed allowlist, unknown collapses to UNKNOWN",
 test("toHttpStatus: maps known codes and falls back to 500", () => {
   assert.equal(toHttpStatus("INSUFFICIENT_COINS"), 409);
   assert.equal(toHttpStatus("MASCOT_NOT_FOUND"), 404);
+  assert.equal(toHttpStatus("DAILY_LIMIT"), 409);
   assert.equal(toHttpStatus("SOMETHING_UNKNOWN"), 500);
+});
+
+test("validateWatchAdRewardRequestShape: only idempotencyKey is allowed", () => {
+  assert.deepEqual(validateWatchAdRewardRequestShape({ idempotencyKey: "k-1" }), []);
+  assert.ok(validateWatchAdRewardRequestShape({ idempotencyKey: "k-1", coins: 999 }).length > 0);
+});
+
+test("handleWatchAdRewardRequest: daily limit is a non-retryable 409", async () => {
+  const repository = createFakeRepository({
+    claimWatchAdReward: { error: new Error("claim_watch_ad_reward: daily limit reached") }
+  });
+  const result = await handleWatchAdRewardRequest({
+    body: { idempotencyKey: "k-1" },
+    user: authenticatedUser(),
+    correlationId: "corr-ad-1",
+    deps: { repository }
+  });
+  assert.equal(result.statusCode, 409);
+  assert.equal(result.body.error.code, "DAILY_LIMIT");
+  assert.equal(result.body.error.retryable, false);
+});
+
+test("classifyWatchAdFailureReason: unknown collapses to UNKNOWN", () => {
+  assert.equal(classifyWatchAdFailureReason(new Error("claim_watch_ad_reward: daily limit reached")), "DAILY_LIMIT");
+  assert.equal(classifyWatchAdFailureReason(new Error("claim_watch_ad_reward: idempotency key does not belong to this user")), "UNKNOWN");
 });
 

@@ -18,6 +18,8 @@ const ERROR_HTTP_STATUS: Record<string, number> = Object.freeze({
   ENSURE_USER_FAILED: 502,
   GACHA_DRAW_FAILED: 502,
   GIFT_REDEEM_FAILED: 502,
+  DAILY_LIMIT: 409,
+  WATCH_AD_REWARD_FAILED: 502,
 });
 
 export function toHttpStatus(code: string): number {
@@ -240,6 +242,55 @@ export async function handleGiftRedeemRequest({
       return errorResponse(404, "USER_NOT_FOUND", "找不到使用者資料，請重新整理頁面後再試一次。", correlationId);
     }
     return errorResponse(502, "GIFT_REDEEM_FAILED", "兌換失敗，請稍後再試一次。", correlationId, { retryable: true });
+  }
+}
+
+// deno-lint-ignore no-explicit-any
+export function validateWatchAdRewardRequestShape(body: any): string[] {
+  return validateShape(body, {
+    required: ["idempotencyKey"],
+    allowed: ["idempotencyKey"],
+  });
+}
+
+export function classifyWatchAdFailureReason(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  if (/daily limit reached/i.test(message)) return "DAILY_LIMIT";
+  if (/user .* not found/i.test(message)) return "USER_NOT_FOUND";
+  return "UNKNOWN";
+}
+
+export async function handleWatchAdRewardRequest({
+  body,
+  user,
+  correlationId,
+  deps = {},
+  // deno-lint-ignore no-explicit-any
+}: { body: any; user: any; correlationId: string; deps?: any }) {
+  const validationErrors = validateWatchAdRewardRequestShape(body);
+  if (validationErrors.length > 0) {
+    return errorResponse(400, "INVALID_REQUEST", "Request validation failed.", correlationId, { details: { errors: validationErrors } });
+  }
+
+  const authError = requireAuthenticatedUser(user, correlationId);
+  if (authError) return authError;
+
+  try {
+    const result = await deps.repository.claimWatchAdReward({
+      userId: String(user.id),
+      idempotencyKey: body.idempotencyKey,
+    });
+    return { statusCode: 200, correlationId, body: { ok: true, data: result } };
+  } catch (error) {
+    const reason = classifyWatchAdFailureReason(error);
+    safeLog("wallet_ops_watch_ad_failed", correlationId, reason);
+    if (reason === "DAILY_LIMIT") {
+      return errorResponse(409, "DAILY_LIMIT", "今日補給次數已用完。", correlationId);
+    }
+    if (reason === "USER_NOT_FOUND") {
+      return errorResponse(404, "USER_NOT_FOUND", "找不到使用者資料，請重新整理頁面後再試一次。", correlationId);
+    }
+    return errorResponse(502, "WATCH_AD_REWARD_FAILED", "補給發放失敗，請稍後再試一次。", correlationId, { retryable: true });
   }
 }
 

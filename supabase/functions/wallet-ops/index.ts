@@ -15,6 +15,7 @@
 //   POST /functions/v1/wallet-ops/ensure-user  -> handleEnsureUserRequest
 //   POST /functions/v1/wallet-ops/gacha-draw   -> handleGachaDrawRequest
 //   POST /functions/v1/wallet-ops/gift-redeem  -> handleGiftRedeemRequest
+//   POST /functions/v1/wallet-ops/watch-ad     -> handleWatchAdRewardRequest
 //
 // This file is responsible for, and ONLY for:
 // - CORS
@@ -40,6 +41,7 @@ import {
   handleEnsureUserRequest,
   handleGachaDrawRequest,
   handleGiftRedeemRequest,
+  handleWatchAdRewardRequest,
 } from "../_shared/wallet-ops-handler.ts";
 import { createWalletOpsRepositoryFromSupabaseClient } from "../_shared/lib/wallet-ops-repository.ts";
 
@@ -51,6 +53,7 @@ const ROUTES: Record<string, (
   "ensure-user": handleEnsureUserRequest,
   "gacha-draw": handleGachaDrawRequest,
   "gift-redeem": handleGiftRedeemRequest,
+  "watch-ad": handleWatchAdRewardRequest,
 };
 
 Deno.serve(async (req: Request) => {

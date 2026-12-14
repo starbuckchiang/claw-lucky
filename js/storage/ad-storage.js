@@ -65,10 +65,23 @@
 
     }
 
+    function syncFromRemaining(remaining) {
+        const {
+            maxDailyAdRewards
+        } = window.AdConfig.getAdConfig();
+        const nextRemaining = Math.max(0, Number(remaining || 0));
+        saveState({
+            date: getTodayKey(),
+            count: Math.max(0, maxDailyAdRewards - nextRemaining)
+        });
+        return nextRemaining;
+    }
+
     window.AdStorage = {
         getState,
         saveState,
-        getRemaining
+        getRemaining,
+        syncFromRemaining
     };
 
 })();

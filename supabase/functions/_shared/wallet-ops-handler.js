@@ -16,6 +16,7 @@
  *   - gacha-draw   -> Api.claimGachaDraw() (atomic; server rolls its OWN
  *                     random draw — requirement 1)
  *   - gift-redeem  -> Api.redeemGift() adapter (atomic; requirement 4)
+ *   - watch-ad     -> Api.claimWatchAdReward() (fixed coins/tickets, daily cap)
  *
  * REMOVED by the P-AUTH-05B-2A Hotfix (requirements 2/3):
  *   - `adjust-balance` (generic pointsDelta/ticketsDelta/coinsDelta from
@@ -79,7 +80,9 @@ const ERROR_HTTP_STATUS = Object.freeze({
   OUT_OF_STOCK: 409,
   ENSURE_USER_FAILED: 502,
   GACHA_DRAW_FAILED: 502,
-  GIFT_REDEEM_FAILED: 502
+  GIFT_REDEEM_FAILED: 502,
+  DAILY_LIMIT: 409,
+  WATCH_AD_REWARD_FAILED: 502
 });
 
 function toHttpStatus(code) {
@@ -292,14 +295,59 @@ async function handleGiftRedeemRequest({ body, user, correlationId, deps = {} })
   }
 }
 
+function validateWatchAdRewardRequestShape(body) {
+  return validateShape(body, {
+    required: ["idempotencyKey"],
+    allowed: ["idempotencyKey"]
+  });
+}
+
+function classifyWatchAdFailureReason(error) {
+  const message = typeof error?.message === "string" ? error.message : "";
+  if (/daily limit reached/i.test(message)) return "DAILY_LIMIT";
+  if (/user .* not found/i.test(message)) return "USER_NOT_FOUND";
+  return "UNKNOWN";
+}
+
+async function handleWatchAdRewardRequest({ body, user, correlationId, deps = {} }) {
+  const validationErrors = validateWatchAdRewardRequestShape(body);
+  if (validationErrors.length > 0) {
+    return errorResponse(400, "INVALID_REQUEST", "Request validation failed.", correlationId, { details: { errors: validationErrors } });
+  }
+
+  const authError = requireAuthenticatedUser(user, correlationId);
+  if (authError) return authError;
+
+  try {
+    const result = await deps.repository.claimWatchAdReward({
+      userId: String(user.id),
+      idempotencyKey: body.idempotencyKey
+    });
+    return { statusCode: 200, correlationId, body: { ok: true, data: result } };
+  } catch (error) {
+    const reason = classifyWatchAdFailureReason(error);
+    safeLog("wallet_ops_watch_ad_failed", correlationId, reason);
+    if (reason === "DAILY_LIMIT") {
+      return errorResponse(409, "DAILY_LIMIT", "今日補給次數已用完。", correlationId);
+    }
+    if (reason === "USER_NOT_FOUND") {
+      return errorResponse(404, "USER_NOT_FOUND", "找不到使用者資料，請重新整理頁面後再試一次。", correlationId);
+    }
+    return errorResponse(502, "WATCH_AD_REWARD_FAILED", "補給發放失敗，請稍後再試一次。", correlationId, { retryable: true });
+  }
+}
+
 module.exports = {
   handleEnsureUserRequest,
   handleGachaDrawRequest,
   handleGiftRedeemRequest,
+  handleWatchAdRewardRequest,
   validateEnsureUserRequestShape,
   validateGachaDrawRequestShape,
   validateGiftRedeemRequestShape,
+  validateWatchAdRewardRequestShape,
   classifyGachaFailureReason,
   classifyGiftFailureReason,
+  classifyWatchAdFailureReason,
   toHttpStatus
 };

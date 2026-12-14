@@ -223,8 +223,8 @@ async getUserMascots(userId) {
   // any public route accepting arbitrary pointsDelta/ticketsDelta/
   // coinsDelta from the browser — every reward is now its own explicit,
   // server-defined operation (claimGachaDraw/redeemGift below; the "watch
-  // ad" reward is PAUSED entirely, see js/game/ad-reward.js and
-  // requirement 4). This stub exists ONLY so any stale caller gets an
+  // ad" reward uses claimWatchAdReward / wallet-ops/watch-ad). This stub
+  // exists ONLY so any stale caller gets an
   // honest, loud rejection instead of silently doing nothing or (worse)
   // falling back to an insecure direct database write — it never calls
   // the network, never touches the database, and always throws.
@@ -329,6 +329,22 @@ async getUserMascots(userId) {
         coins_cost: data.coins_cost
       }
     };
+  },
+
+  async claimWatchAdReward({ idempotencyKey } = {}) {
+    if (!idempotencyKey) {
+      throw new Error("claimWatchAdReward 需要呼叫端提供 idempotencyKey（操作開始時產生一次，重試時沿用同一個）。");
+    }
+
+    const result = await invokeWalletOpsFunction("watch-ad", { idempotencyKey });
+
+    if (!result?.ok) {
+      const error = new Error(result?.error?.message || "補給發放失敗");
+      error.retryable = Boolean(result?.error?.retryable);
+      throw error;
+    }
+
+    return result.data;
   }
 };
 
