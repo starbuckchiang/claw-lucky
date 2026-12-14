@@ -45,9 +45,12 @@ test("support-demo does not embed OpenAI keys or production config.js", () => {
   assert.match(HTML, /support-demo-tts-config\.js/);
 });
 
-test("FAQ replies send approved speech ids to Sandbox TTS, never raw text", () => {
+test("FAQ replies send approved speech ids to TTS, never raw text", () => {
+  const ttsCfg = fs.readFileSync(path.join(ROOT, "js", "pages", "support-demo-tts-config.js"), "utf8");
   assert.match(JS, /JSON\.stringify\(\{ id: speechId \}\)/);
-  assert.match(JS, /aqdjbssfczsmruntinne|SupportDemoTts/);
+  assert.match(ttsCfg, /umtqpstacjdwxcvcirbl/);
+  assert.doesNotMatch(ttsCfg, /aqdjbssfczsmruntinne/);
+  assert.match(JS, /SupportDemoTts/);
   assert.match(JS, /朗讀/);
   assert.match(JS, /stopSpeak/);
   assert.match(JS, /closePanel[\s\S]*stopSpeak/s);
@@ -76,6 +79,12 @@ test("typed questions call Sandbox RAG; chips stay on local FAQ", () => {
   );
   assert.match(ttsIndex, /serveousercontent\.com/);
   assert.match(ragIndex, /serveousercontent\.com/);
+  assert.match(ttsIndex, /starbuckchiang\.github\.io/);
+  assert.match(ragIndex, /starbuckchiang\.github\.io/);
+  assert.match(ttsIndex, /SUPABASE_URL/);
+  assert.match(ragIndex, /SUPABASE_URL/);
+  assert.doesNotMatch(ttsIndex, /const PROJECT_REF = "aqdjbssfczsmruntinne"/);
+  assert.doesNotMatch(ragIndex, /const PROJECT_REF = "aqdjbssfczsmruntinne"/);
   assert.match(JS, /ragFallback/);
   assert.match(JS, /catch[\s\S]*replyLocal[\s\S]*split-shipping[\s\S]*renderLocalResult/s);
 });

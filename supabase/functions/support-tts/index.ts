@@ -1,6 +1,6 @@
-// Sandbox-only 蛋頭先生 FAQ TTS. Deploy with:
-// npx supabase functions deploy support-tts --project-ref aqdjbssfczsmruntinne --no-verify-jwt
-// Never deploy this function to the production project.
+// 蛋頭先生 FAQ TTS. Production deploy:
+// npx supabase functions deploy support-tts --project-ref umtqpstacjdwxcvcirbl --no-verify-jwt
+// Sandbox (optional): --project-ref aqdjbssfczsmruntinne
 
 import catalog from "./faq-catalog.ts";
 import { createServiceClient } from "../_shared/supabase-clients.ts";
@@ -12,7 +12,18 @@ const INSTRUCTIONS =
 const DAILY_MISS_LIMIT = 40;
 const ID_PATTERN = /^[a-z0-9-]{1,64}$/;
 const BUCKET = "support-tts-cache";
-const PROJECT_REF = "aqdjbssfczsmruntinne";
+const PRODUCTION_REF = "umtqpstacjdwxcvcirbl";
+
+function runtimeProjectRef(): string {
+  const url = Deno.env.get("SUPABASE_URL") || "";
+  try {
+    return new URL(url).hostname.split(".")[0] || "unknown";
+  } catch (_err) {
+    return "unknown";
+  }
+}
+
+const PROJECT_REF = runtimeProjectRef();
 
 const DEFAULT_ORIGINS = [
   "http://127.0.0.1:8765",
@@ -204,6 +215,12 @@ async function openaiSpeech(text: string, signal: AbortSignal): Promise<Uint8Arr
 }
 
 Deno.serve(async (req) => {
+  if (PROJECT_REF !== PRODUCTION_REF && PROJECT_REF !== "aqdjbssfczsmruntinne") {
+    console.error(JSON.stringify({ event: "support_tts_unexpected_project", project: PROJECT_REF }));
+  }
+  if (!Deno.env.get("OPENAI_API_KEY")) {
+    console.error(JSON.stringify({ event: "support_tts_missing_openai_key", project: PROJECT_REF }));
+  }
   const origin = req.headers.get("Origin");
   if (req.method === "OPTIONS") {
     return new Response("ok", { status: 200, headers: corsHeaders(origin) });

@@ -1,11 +1,11 @@
 (function (root) {
   "use strict";
-  // Sandbox-only TTS endpoint for this independent demo.
+  // Production TTS/RAG endpoints for this independent demo.
   // The anon/publishable key is a public client key, not OPENAI_API_KEY.
   root.SupportDemoTts = {
-    projectRef: "aqdjbssfczsmruntinne",
-    url: "https://aqdjbssfczsmruntinne.supabase.co/functions/v1/support-tts",
-    ragUrl: "https://aqdjbssfczsmruntinne.supabase.co/functions/v1/support-rag",
-    anonKey: ""
+    projectRef: "umtqpstacjdwxcvcirbl",
+    url: "https://umtqpstacjdwxcvcirbl.supabase.co/functions/v1/support-tts",
+    ragUrl: "https://umtqpstacjdwxcvcirbl.supabase.co/functions/v1/support-rag",
+    anonKey: "sb_publishable_PtWhyYhKGUVxph4o80oGbg_aeZVnUyk"
   };
 })(typeof window !== "undefined" ? window : globalThis);

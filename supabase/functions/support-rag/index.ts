@@ -1,12 +1,22 @@
-// Sandbox-only 蛋頭先生 RAG. Deploy with:
-// npx supabase functions deploy support-rag --project-ref aqdjbssfczsmruntinne --no-verify-jwt
-// Never deploy this function to the production project.
+// 蛋頭先生 RAG. Production deploy:
+// npx supabase functions deploy support-rag --project-ref umtqpstacjdwxcvcirbl --no-verify-jwt
+// Sandbox (optional): --project-ref aqdjbssfczsmruntinne
 
 import catalog from "./knowledge-catalog.ts";
 import faqCatalog from "../support-tts/faq-catalog.ts";
 import { handleSupportRag } from "../_shared/support-rag-handler.ts";
 
-const PROJECT_REF = "aqdjbssfczsmruntinne";
+function runtimeProjectRef(): string {
+  const url = Deno.env.get("SUPABASE_URL") || "";
+  try {
+    return new URL(url).hostname.split(".")[0] || "unknown";
+  } catch (_err) {
+    return "unknown";
+  }
+}
+
+const PROJECT_REF = runtimeProjectRef();
+const PRODUCTION_REF = "umtqpstacjdwxcvcirbl";
 
 const DEFAULT_ORIGINS = [
   "http://127.0.0.1:8765",
@@ -64,6 +74,9 @@ function json(status: number, body: unknown, origin: string | null): Response {
 }
 
 Deno.serve(async (req) => {
+  if (PROJECT_REF !== PRODUCTION_REF && PROJECT_REF !== "aqdjbssfczsmruntinne") {
+    console.error(JSON.stringify({ event: "support_rag_unexpected_project", project: PROJECT_REF }));
+  }
   const origin = req.headers.get("Origin");
   if (req.method === "OPTIONS") {
     return new Response("ok", { status: 200, headers: corsHeaders(origin) });
