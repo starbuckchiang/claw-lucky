@@ -98,7 +98,8 @@ body.egg-support-open .egg-launcher {
   pointer-events: none;
 }
 
-body.egg-support-open .site-header {
+body.egg-support-open .site-header,
+body.egg-support-open .good-nav {
   pointer-events: none;
 }
 

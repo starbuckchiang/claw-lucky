@@ -166,7 +166,7 @@ test("close control is an in-flow × beside the title, not under the 3D canvas",
 test("open panel stays inside 100dvh and below the sticky site header", () => {
   assert.match(CSS, /\.egg-panel\s*\{[^}]*top:\s*max\(64px/s);
   assert.match(CSS, /\.egg-panel\s*\{[^}]*max-height:\s*calc\(100dvh/s);
-  assert.match(CSS, /body\.egg-support-open \.site-header\s*\{[^}]*pointer-events:\s*none/s);
+  assert.match(CSS, /body\.egg-support-open \.site-header[\s\S]*pointer-events:\s*none/s);
   assert.match(HTML, /id="eggClose"/);
 });
 

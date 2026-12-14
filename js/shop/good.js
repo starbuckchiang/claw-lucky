@@ -10,9 +10,7 @@
 
 (function () {
   const refs = {
-    productGridEl: document.getElementById("productGrid"),
-    askShopkeeperBtnEl: document.getElementById("askShopkeeperBtn"),
-    floatingRobotEl: document.querySelector(".good-floating-robot")
+    productGridEl: document.getElementById("productGrid")
   };
 
   function escapeHtml(value) {
@@ -154,28 +152,18 @@
     window.location.assign(`./product.html?id=${encodeURIComponent(productId)}`);
   }
 
-  function handleAskShopkeeper() {
-    alert("🦎 Lucky 店長準備中：之後可以幫你推薦商品、查訂單與物流。");
-  }
-
   function bindEvents() {
     if (refs.productGridEl) {
       refs.productGridEl.addEventListener("click", handleProductClick);
     }
-
-    if (refs.askShopkeeperBtnEl) {
-      refs.askShopkeeperBtnEl.addEventListener("click", handleAskShopkeeper);
-    }
-
-    if (refs.floatingRobotEl) {
-      refs.floatingRobotEl.addEventListener("click", handleAskShopkeeper);
-    }
   }
 
   async function initGoodPage() {
+    document.body.classList.add("page-ready");
+    bindEvents();
+
     try {
       console.log("[good] initGoodPage started");
-      document.body.classList.add("page-ready");
 
       if (window.UserStore?.initUser) {
         try {
@@ -186,7 +174,6 @@
       }
 
       await loadProducts();
-      bindEvents();
     } catch (error) {
       console.error("[good] init failed =", error);
 

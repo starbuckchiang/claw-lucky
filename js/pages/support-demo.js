@@ -583,11 +583,23 @@
     else openPanel();
   }
 
+  if (!launcher || !panel || !closeBtn || !stage || !logEl || !chipsEl || !form || !input) {
+    return;
+  }
+
   launcher.addEventListener("click", togglePanel);
   closeBtn.addEventListener("click", function (event) {
     event.preventDefault();
     event.stopPropagation();
     closePanel();
+  });
+
+  document.querySelectorAll("[data-open-egg-support]").forEach(function (el) {
+    if (el === launcher) return;
+    el.addEventListener("click", function (event) {
+      event.preventDefault();
+      openPanel();
+    });
   });
 
   document.addEventListener("keydown", function (event) {
@@ -610,4 +622,10 @@
 
   renderChips();
   setLauncherExpanded(false);
+
+  window.SupportEgg = {
+    open: openPanel,
+    close: closePanel,
+    toggle: togglePanel
+  };
 })();
