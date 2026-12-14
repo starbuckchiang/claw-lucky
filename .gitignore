@@ -3,6 +3,7 @@
 .env.local
 .env.*
 .env.tts.local
+.env.tts.production.local
 
 # Node
 node_modules/
