@@ -226,7 +226,9 @@ body {
 .good-intro .good-title{
     color:var(--shop-brown-dark);
     text-shadow:none;
-    margin-top:12px;
+    margin-top:8px;
+    font-size:24px;
+    line-height:1.4;
 }
 
 .good-intro .good-subtitle{
@@ -479,12 +481,8 @@ body {
     max-width: 480px;
   }
 
-  .good-title {
-    font-size: 54px;
-  }
-
-  .good-subtitle {
-    font-size: 17px;
+  .good-intro .good-title {
+    font-size: 28px;
   }
 
   .good-product-grid {

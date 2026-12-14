@@ -38,6 +38,12 @@ test("desktop shop hero is capped so the poster does not fill a 100% zoom viewpo
   assert.doesNotMatch(CSS, /min-height:\s*640px/);
 });
 
+test("intro card title is not the old 54px desktop billboard", () => {
+  assert.match(CSS, /\.good-intro \.good-title\{[\s\S]*?font-size:24px/);
+  assert.match(CSS, /@media \(min-width: 768px\)[\s\S]*?\.good-intro \.good-title \{[\s\S]*?font-size:\s*28px/);
+  assert.doesNotMatch(CSS, /font-size:\s*54px/);
+});
+
 test("shop header keeps the checkout-agent brand and 我的訂單 link", () => {
   assert.match(HTML, /class="good-nav-back"/);
   assert.match(HTML, /href="\.\/claw-lucky-home\.html"/);
