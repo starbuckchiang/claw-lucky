@@ -52,6 +52,14 @@ function wantsShop(q) {
     q.includes("商品") ||
     q.includes("結帳") ||
     q.includes("结帐") ||
+    q.includes("買東西") ||
+    q.includes("买东西") ||
+    q.includes("買商品") ||
+    q.includes("买商品") ||
+    q.includes("購物") ||
+    q.includes("购物") ||
+    q.includes("下單") ||
+    q.includes("下单") ||
     q.includes("60") ||
     q.includes("lucky shop") ||
     q.includes("luckyshop")
@@ -175,7 +183,7 @@ function splitShippingPayload(gift, shop) {
   return {
     title: "運費要分成兩種來看",
     paragraphs: [
-      "目前有兩種運費，金額和用途不同。請先確認是訂閱首購贈品，還是 Lucky Shop 商城商品。",
+      "不一樣。訂閱首購贈品運費是 NT$44，Lucky Shop 商城運費是 NT$60。",
       "訂閱首購贈品運費：NT$44，另外付款，只寄台灣。",
       "Lucky Shop 商城運費：NT$60，與商品一起結帳。",
       gift.paragraphs[1] ? "贈品細節：" + gift.paragraphs[1] : "",

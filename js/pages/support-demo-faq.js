@@ -86,7 +86,7 @@
     {
       id: "shop-shipping",
       label: "商城運費",
-      keywords: ["商城運費", "商品運費", "結帳運費", "nt$60", "nt60", "60元"],
+      keywords: ["商城運費", "商品運費", "結帳運費", "買東西", "買商品", "購物", "下單", "nt$60", "nt60", "60元"],
       answer: {
         title: "商城運費（不是首購贈品運費）",
         paragraphs: [
@@ -164,7 +164,7 @@
 
   const SPLIT_SHIPPING_INTRO = {
     title: "運費要分成兩種來看",
-    paragraphs: ["repo 裡首購贈品運費和商城運費是兩筆不同規則，我分開回答，不互相套用。"]
+    paragraphs: ["不一樣。repo 裡首購贈品運費和商城運費是兩筆不同規則，我分開回答，不互相套用。"]
   };
 
   function speechText(payload) {
@@ -243,6 +243,14 @@
       q.includes("商品") ||
       q.includes("結帳") ||
       q.includes("结帐") ||
+      q.includes("買東西") ||
+      q.includes("买东西") ||
+      q.includes("買商品") ||
+      q.includes("买商品") ||
+      q.includes("購物") ||
+      q.includes("购物") ||
+      q.includes("下單") ||
+      q.includes("下单") ||
       q.includes("60") ||
       q.includes("lucky shop") ||
       q.includes("luckyshop")

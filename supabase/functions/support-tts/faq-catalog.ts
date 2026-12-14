@@ -14,7 +14,7 @@ export default {
     "split-shipping-intro": {
       "title": "運費要分成兩種來看",
       "paragraphs": [
-        "repo 裡首購贈品運費和商城運費是兩筆不同規則，我分開回答，不互相套用。"
+        "不一樣。repo 裡首購贈品運費和商城運費是兩筆不同規則，我分開回答，不互相套用。"
       ]
     },
     "subscription": {

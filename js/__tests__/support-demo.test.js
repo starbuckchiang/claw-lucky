@@ -77,6 +77,7 @@ test("typed questions call Sandbox RAG; chips stay on local FAQ", () => {
   assert.match(ttsIndex, /serveousercontent\.com/);
   assert.match(ragIndex, /serveousercontent\.com/);
   assert.match(JS, /ragFallback/);
+  assert.match(JS, /catch[\s\S]*replyLocal[\s\S]*split-shipping[\s\S]*renderLocalResult/s);
 });
 
 test("FAQ answers keep gift shipping and shop shipping separate", () => {
@@ -96,6 +97,23 @@ test("FAQ answers keep gift shipping and shop shipping separate", () => {
 
   assert.equal(both.kind, "split-shipping");
   assert.deepEqual(both.topics.map((topic) => topic.id), ["gift-shipping", "shop-shipping"]);
+
+  const compare = Faq.match("我買東西跟首購禮 運費相同嗎");
+  assert.equal(compare.kind, "split-shipping");
+  assert.deepEqual(compare.topics.map((topic) => topic.id), ["gift-shipping", "shop-shipping"]);
+  assert.match(Faq.SPLIT_SHIPPING_INTRO.paragraphs[0], /^不一樣/);
+
+  const shopTalk = Faq.match("買東西運費多少？");
+  assert.equal(shopTalk.kind, "single");
+  assert.equal(shopTalk.topics[0].id, "shop-shipping");
+  assert.match(shopTalk.topics[0].answer.paragraphs.join("\n"), /NT\$60/);
+  assert.doesNotMatch(shopTalk.topics[0].answer.paragraphs.join("\n"), /新臺幣 44 元/);
+
+  const giftTalk = Faq.match("領首購禮運費多少？");
+  assert.equal(giftTalk.kind, "single");
+  assert.equal(giftTalk.topics[0].id, "gift-shipping");
+  assert.match(giftTalk.topics[0].answer.paragraphs.join("\n"), /新臺幣 44 元/);
+  assert.doesNotMatch(giftTalk.topics[0].answer.paragraphs.join("\n"), /NT\$60/);
 });
 
 test("FAQ copy matches official subscription and order pages", () => {

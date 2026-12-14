@@ -339,6 +339,11 @@
       const speechId = approvedSpeechId(body.answer, body.speechId);
       appendMessage("agent", body.answer, speechId);
     } catch (_err) {
+      const local = replyLocal(text);
+      if (local.kind === "split-shipping" || local.kind === "single") {
+        renderLocalResult(local);
+        return;
+      }
       appendMessage("agent", ragFallback());
     }
   }

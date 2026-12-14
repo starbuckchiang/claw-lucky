@@ -98,9 +98,34 @@ test("bare shipping lists gift NT$44 and shop NT$60 without a speak id", () => {
   assert.equal(both.body.kind, "split-shipping");
   assert.deepEqual(both.body.hits.map((hit) => hit.id), ["gift-shipping", "shop-shipping"]);
   const text = both.body.answer.paragraphs.join("\n");
+  assert.match(both.body.answer.paragraphs[0], /^不一樣/);
   assert.match(text, /NT\$44/);
   assert.match(text, /NT\$60/);
   assert.equal(both.body.speechId, null);
+});
+
+test("shop vs first-gift shipping comparison returns both sources", () => {
+  const compare = ask("我買東西跟首購禮 運費相同嗎");
+  assert.equal(compare.status, 200);
+  assert.equal(compare.body.kind, "split-shipping");
+  assert.deepEqual(compare.body.hits.map((hit) => hit.id), ["gift-shipping", "shop-shipping"]);
+  assert.equal(compare.body.answer.paragraphs[0], "不一樣。訂閱首購贈品運費是 NT$44，Lucky Shop 商城運費是 NT$60。");
+  const text = compare.body.answer.paragraphs.join("\n");
+  assert.match(text, /NT\$44/);
+  assert.match(text, /NT\$60/);
+  assert.equal(compare.body.speechId, null);
+
+  const shopOnly = ask("買東西運費多少？");
+  assert.equal(shopOnly.body.kind, "single");
+  assert.deepEqual(shopOnly.body.hits.map((hit) => hit.id), ["shop-shipping"]);
+  assert.match(shopOnly.body.answer.paragraphs.join("\n"), /NT\$60/);
+  assert.doesNotMatch(shopOnly.body.answer.paragraphs.join("\n"), /NT\$44/);
+
+  const giftOnly = ask("領首購禮運費多少？");
+  assert.equal(giftOnly.body.kind, "single");
+  assert.deepEqual(giftOnly.body.hits.map((hit) => hit.id), ["gift-shipping"]);
+  assert.match(giftOnly.body.answer.paragraphs.join("\n"), /NT\$44/);
+  assert.doesNotMatch(giftOnly.body.answer.paragraphs.join("\n"), /NT\$60/);
 });
 
 test("cancel vs refund stays split; shop returns go to human", () => {
