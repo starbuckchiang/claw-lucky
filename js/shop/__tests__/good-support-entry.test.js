@@ -24,9 +24,10 @@ test("shop page copy uses 蛋頭先生 and drops the robot shopkeeper card", () 
   assert.doesNotMatch(HTML, /店長準備中/);
 });
 
-test("shop footer and unlock step 3 stay with the other checkout agent", () => {
+test("shop footer stays; unlock step 3 says checkout is available", () => {
   assert.match(HTML, /Lucky Shop 目前為前端展示版。金流、物流、訂單系統將於下一階段串接。/);
-  assert.match(HTML, /未來可串接金流與物流，完成下單與出貨。/);
+  assert.match(HTML, /解鎖後可加入購物車並結帳下單。/);
+  assert.doesNotMatch(HTML, /未來可串接金流與物流，完成下單與出貨。/);
 });
 
 test("shop floating entry is the egg icon and opens the in-page panel", () => {
