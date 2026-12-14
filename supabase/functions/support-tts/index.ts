@@ -53,11 +53,17 @@ function originAllowed(origin: string | null): boolean {
   if (DEFAULT_ORIGINS.includes(origin) || extraOrigins().includes(origin)) return true;
   try {
     const url = new URL(origin);
-    if (url.protocol === "https:" && url.hostname.endsWith(".trycloudflare.com")) return true;
+    if (url.protocol !== "https:") return false;
+    const host = url.hostname;
+    return (
+      host.endsWith(".trycloudflare.com") ||
+      host.endsWith(".loca.lt") ||
+      host.endsWith(".app.lhr.life") ||
+      host.endsWith(".serveousercontent.com")
+    );
   } catch (_err) {
     return false;
   }
-  return false;
 }
 
 function corsHeaders(origin: string | null): Record<string, string> {

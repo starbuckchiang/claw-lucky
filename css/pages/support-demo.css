@@ -355,6 +355,12 @@ body.egg-support-open .site-header {
   color: #f7e2b6;
 }
 
+.egg-msg-cite {
+  margin: 8px 0 0;
+  color: #8a5a3a;
+  font-size: 11px;
+}
+
 .egg-msg-links {
   margin-top: 4px;
 }

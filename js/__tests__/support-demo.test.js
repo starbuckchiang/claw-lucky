@@ -58,6 +58,27 @@ test("FAQ replies send approved speech ids to Sandbox TTS, never raw text", () =
   assert.equal(Faq.getApprovedSpeech("not-real"), null);
 });
 
+test("typed questions call Sandbox RAG; chips stay on local FAQ", () => {
+  assert.match(JS, /JSON\.stringify\(\{ query: query \}\)/);
+  assert.match(JS, /support-rag|ragUrl/);
+  assert.match(JS, /askRag/);
+  assert.match(JS, /options && options.forceId/);
+  assert.match(JS, /approvedSpeechId/);
+  assert.match(HTML, /support-rag/);
+  assert.match(CSS, /\.egg-msg-cite/);
+  const ttsIndex = fs.readFileSync(
+    path.join(ROOT, "supabase", "functions", "support-tts", "index.ts"),
+    "utf8"
+  );
+  const ragIndex = fs.readFileSync(
+    path.join(ROOT, "supabase", "functions", "support-rag", "index.ts"),
+    "utf8"
+  );
+  assert.match(ttsIndex, /serveousercontent\.com/);
+  assert.match(ragIndex, /serveousercontent\.com/);
+  assert.match(JS, /ragFallback/);
+});
+
 test("FAQ answers keep gift shipping and shop shipping separate", () => {
   const gift = Faq.match("首購贈品運費");
   const shop = Faq.match("商城運費");

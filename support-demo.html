@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="./css/layout.css" />
   <link rel="stylesheet" href="./css/components.css" />
   <link rel="stylesheet" href="./css/pages/home.css" />
-  <link rel="stylesheet" href="./css/pages/support-demo.css?v=eggposter3" />
+  <link rel="stylesheet" href="./css/pages/support-demo.css?v=rag1" />
 </head>
 <body class="support-demo-page">
   <header class="site-header">
@@ -52,10 +52,12 @@
         <ul class="demo-checks">
           <li>右下角按鈕開關客服面板。</li>
           <li>打開後才會載入 <code>./assets/models/lucky-egg.glb</code>，可拖曳旋轉。</li>
-          <li>快捷問題：訂閱、桌布額度、首購贈品、首購贈品運費、商城運費、退款、查訂單。也可手動輸入。</li>
+          <li>快捷問題：訂閱、桌布額度、首購贈品、首購贈品運費、商城運費、退款、查訂單。快捷題走本機 FAQ。</li>
+          <li>手動輸入走 Sandbox <code>support-rag</code> 主題／同義詞檢索，並附站內來源。資料不足轉人工客服。</li>
+          <li>只問「運費多少」時，會分開說明贈品 NT$44 與商城 NT$60。</li>
           <li>「查訂單」會連到現有會員訂單頁 <code>./orders.html</code>。</li>
           <li>勾選下方選項，或打開 <a href="./support-demo.html?fail3d=1">?fail3d=1</a>，確認 3D 失敗時改顯示預覽圖，文字客服仍可用。</li>
-          <li>已核准 FAQ 回覆旁可「朗讀」。語音走 Sandbox <code>support-tts</code>，只送回覆 ID，不送任意文字。失敗時文字 FAQ 仍可看。</li>
+          <li>已核准 FAQ 回覆旁可「朗讀」。語音走 Sandbox <code>support-tts</code>，只送回覆 ID。RAG 改寫或合併的回覆只顯示文字。</li>
         </ul>
         <label class="demo-fail-row">
           <input type="checkbox" id="eggFail3dToggle" />
@@ -103,8 +105,8 @@
     </form>
   </aside>
 
-  <script src="./js/pages/support-demo-faq.js"></script>
-  <script src="./js/pages/support-demo-tts-config.js"></script>
-  <script src="./js/pages/support-demo.js?v=eggposter3"></script>
+  <script src="./js/pages/support-demo-faq.js?v=rag1"></script>
+  <script src="./js/pages/support-demo-tts-config.js?v=rag1"></script>
+  <script src="./js/pages/support-demo.js?v=rag1"></script>
 </body>
 </html>

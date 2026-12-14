@@ -10,6 +10,8 @@ const {
   INSTRUCTIONS,
   handleSupportTts
 } = require("../supabase/functions/_shared/support-tts-handler.js");
+const { handleSupportRag } = require("../supabase/functions/_shared/support-rag-handler.js");
+const ragCatalog = require("../supabase/functions/support-rag/knowledge-catalog.json");
 const catalog = {
   model: MODEL,
   voice: VOICE,
@@ -113,6 +115,38 @@ async function synthesize(request, response) {
   }).end(result.audio);
 }
 
+async function retrieve(request, response) {
+  const requestOrigin = request.headers.origin || "";
+  if (request.method === "OPTIONS") {
+    response.writeHead(200, {
+      "Access-Control-Allow-Origin": requestOrigin || origin,
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "content-type, authorization, apikey"
+    }).end("ok");
+    return;
+  }
+  if (request.method !== "POST") {
+    response.writeHead(405).end();
+    return;
+  }
+  let raw = "";
+  for await (const chunk of request) {
+    raw += chunk;
+    if (Buffer.byteLength(raw) > 4000) {
+      response.writeHead(413).end();
+      return;
+    }
+  }
+  const result = handleSupportRag(
+    { bodyText: raw },
+    { catalog: ragCatalog, faqReplies: Faq.approvedSpeechMap() }
+  );
+  response.writeHead(result.status, {
+    "Content-Type": "application/json",
+    "Access-Control-Allow-Origin": requestOrigin || origin
+  }).end(JSON.stringify(result.body));
+}
+
 const server = http.createServer((request, response) => {
   if (!hostAllowed(request.headers.host)) {
     response.writeHead(403).end();
@@ -120,6 +154,12 @@ const server = http.createServer((request, response) => {
   }
   if (request.url === "/api/support-tts") {
     synthesize(request, response).catch(() => {
+      if (!response.destroyed && !response.headersSent) response.writeHead(502).end();
+    });
+    return;
+  }
+  if (request.url === "/api/support-rag") {
+    retrieve(request, response).catch(() => {
       if (!response.destroyed && !response.headersSent) response.writeHead(502).end();
     });
     return;

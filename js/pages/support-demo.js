@@ -67,24 +67,39 @@
     document.body.classList.toggle("egg-support-open", open);
   }
 
-  function ttsRequest(speechId, signal) {
-    const params = new URLSearchParams(window.location.search);
-    const loopback = /^(127\.0\.0\.1|localhost)$/.test(window.location.hostname);
-    const forceLocal = params.get("tts") === "local" || loopback;
-    const cfg = window.SupportDemoTts || {};
+  function sandboxHeaders() {
     const headers = { "Content-Type": "application/json" };
-    let url = "./api/support-tts";
-    if (!forceLocal && cfg.url) {
-      url = cfg.url;
-      if (cfg.anonKey) {
-        headers.Authorization = "Bearer " + cfg.anonKey;
-        headers.apikey = cfg.anonKey;
-      }
+    const cfg = window.SupportDemoTts || {};
+    if (cfg.anonKey) {
+      headers.Authorization = "Bearer " + cfg.anonKey;
+      headers.apikey = cfg.anonKey;
     }
+    return headers;
+  }
+
+  function useLocalApi(kind) {
+    const params = new URLSearchParams(window.location.search);
+    return params.get(kind) === "local" || params.get("api") === "local";
+  }
+
+  function ttsRequest(speechId, signal) {
+    const cfg = window.SupportDemoTts || {};
+    const url = !useLocalApi("tts") && cfg.url ? cfg.url : "./api/support-tts";
     return fetch(url, {
       method: "POST",
-      headers: headers,
+      headers: sandboxHeaders(),
       body: JSON.stringify({ id: speechId }),
+      signal: signal
+    });
+  }
+
+  function ragRequest(query, signal) {
+    const cfg = window.SupportDemoTts || {};
+    const url = !useLocalApi("rag") && cfg.ragUrl ? cfg.ragUrl : "./api/support-rag";
+    return fetch(url, {
+      method: "POST",
+      headers: sandboxHeaders(),
+      body: JSON.stringify({ query: query }),
       signal: signal
     });
   }
@@ -238,6 +253,13 @@
       item.appendChild(list);
     }
 
+    if (payload.cite) {
+      const cite = document.createElement("p");
+      cite.className = "egg-msg-cite";
+      cite.textContent = "來源：" + payload.cite;
+      item.appendChild(cite);
+    }
+
     logEl.appendChild(item);
     item.scrollIntoView({ block: "start", inline: "nearest", behavior: "auto" });
   }
@@ -260,7 +282,18 @@
     });
   }
 
-  function replyFor(query, options) {
+  function approvedSpeechId(payload, suggested) {
+    const approved = suggested ? Faq.getApprovedSpeech(suggested) : null;
+    if (approved && Faq.speechText(approved) === Faq.speechText(payload)) return suggested;
+    const map = Faq.approvedSpeechMap();
+    const ids = Object.keys(map);
+    for (let i = 0; i < ids.length; i += 1) {
+      if (Faq.speechText(map[ids[i]]) === Faq.speechText(payload)) return ids[i];
+    }
+    return null;
+  }
+
+  function replyLocal(query, options) {
     if (options && options.forceId) {
       const topic = Faq.findTopic(options.forceId);
       if (topic) return { kind: "single", topics: [topic] };
@@ -268,12 +301,7 @@
     return Faq.match(query);
   }
 
-  function ask(query, options) {
-    const text = String(query || "").trim();
-    if (!text) return;
-    appendMessage("user", { paragraphs: [text] });
-
-    const result = replyFor(text, options);
+  function renderLocalResult(result) {
     if (result.kind === "split-shipping") {
       appendMessage("agent", Faq.SPLIT_SHIPPING_INTRO, "split-shipping-intro");
       result.topics.forEach(function (topic) {
@@ -286,6 +314,44 @@
       return;
     }
     appendMessage("agent", result.answer || Faq.UNKNOWN);
+  }
+
+  function ragFallback() {
+    return {
+      title: "知識庫暫時無法使用",
+      paragraphs: [
+        "這題的知識庫暫時連不上。請改點上方快捷問題，文字 FAQ 與朗讀仍可使用。",
+        "也可以寫信到 " + Faq.CONTACT_EMAIL + "，或致電 " + Faq.CONTACT_PHONE + "。"
+      ],
+      links: [
+        { href: "./subscription.html", label: "訂閱方案" },
+        { href: "./orders.html", label: "查看我的訂單" }
+      ]
+    };
+  }
+
+  async function askRag(text) {
+    try {
+      const response = await ragRequest(text);
+      if (!response.ok) throw new Error("rag");
+      const body = await response.json();
+      if (!body || !body.ok || !body.answer) throw new Error("rag");
+      const speechId = approvedSpeechId(body.answer, body.speechId);
+      appendMessage("agent", body.answer, speechId);
+    } catch (_err) {
+      appendMessage("agent", ragFallback());
+    }
+  }
+
+  function ask(query, options) {
+    const text = String(query || "").trim();
+    if (!text) return;
+    appendMessage("user", { paragraphs: [text] });
+    if (options && options.forceId) {
+      renderLocalResult(replyLocal(text, options));
+      return;
+    }
+    askRag(text);
   }
 
   function showPreview(reason) {

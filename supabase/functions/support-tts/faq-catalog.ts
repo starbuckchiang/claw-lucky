@@ -7,17 +7,15 @@ export default {
     "greet": {
       "title": "嗨，我是蛋頭先生",
       "paragraphs": [
-        "這是獨立 FAQ 客服 Demo。點快捷問題，或自己打字。朗讀只會播出已核准的 FAQ 文案。",
-        "費用與政策只回答 repo 裡寫得到的正式文案。首購贈品運費和商城運費會分開說明。"
-      ],
-      "links": []
+        "這是獨立客服 Demo。快捷題走本機 FAQ；自己打字會查 Sandbox 知識庫。",
+        "朗讀只會播出與已核准 FAQ 文案一致的回覆。首購贈品運費和商城運費會分開說明。"
+      ]
     },
     "split-shipping-intro": {
       "title": "運費要分成兩種來看",
       "paragraphs": [
         "repo 裡首購贈品運費和商城運費是兩筆不同規則，我分開回答，不互相套用。"
-      ],
-      "links": []
+      ]
     },
     "subscription": {
       "title": "訂閱方案",
@@ -30,12 +28,15 @@ export default {
       ],
       "links": [
         {
+          "href": "./subscription.html",
           "label": "查看訂閱方案"
         },
         {
+          "href": "./terms.html",
           "label": "服務條款"
         }
-      ]
+      ],
+      "source": "subscription.html、claw-lucky-home.html"
     },
     "wallpaper": {
       "title": "桌布額度",
@@ -47,12 +48,15 @@ export default {
       ],
       "links": [
         {
+          "href": "./subscription.html",
           "label": "訂閱方案（含額度說明）"
         },
         {
+          "href": "./wallpaper.html",
           "label": "幸運桌布"
         }
-      ]
+      ],
+      "source": "subscription.html、member_flow.html"
     },
     "first-gift": {
       "title": "首購實體贈品",
@@ -64,9 +68,11 @@ export default {
       ],
       "links": [
         {
+          "href": "./subscription.html",
           "label": "訂閱方案（含贈品說明）"
         }
-      ]
+      ],
+      "source": "subscription.html"
     },
     "gift-shipping": {
       "title": "首購贈品運費（不是商城運費）",
@@ -78,9 +84,11 @@ export default {
       ],
       "links": [
         {
+          "href": "./subscription.html",
           "label": "訂閱方案（含贈品運費）"
         }
-      ]
+      ],
+      "source": "subscription.html"
     },
     "shop-shipping": {
       "title": "商城運費（不是首購贈品運費）",
@@ -92,12 +100,15 @@ export default {
       ],
       "links": [
         {
+          "href": "./shop_pay_checkout.html",
           "label": "商城結帳頁"
         },
         {
+          "href": "./orders.html",
           "label": "查看我的訂單"
         }
-      ]
+      ],
+      "source": "shop_pay_checkout.html、js/shop/shop-pay.js"
     },
     "refund": {
       "title": "取消與退款",
@@ -110,12 +121,15 @@ export default {
       ],
       "links": [
         {
+          "href": "./subscription.html",
           "label": "訂閱方案（取消與退款）"
         },
         {
+          "href": "./terms.html",
           "label": "服務條款"
         }
-      ]
+      ],
+      "source": "subscription.html、terms.html、claw-lucky-home.html"
     },
     "order": {
       "title": "查詢訂單",
@@ -125,12 +139,15 @@ export default {
       ],
       "links": [
         {
+          "href": "./orders.html",
           "label": "查看我的訂單"
         },
         {
+          "href": "./subscription.html?entry=member",
           "label": "會員登入"
         }
-      ]
+      ],
+      "source": "orders.html、shop_pay_checkout.html"
     }
   }
-} as const;
+};
