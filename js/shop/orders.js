@@ -22,6 +22,11 @@
     return Number.isNaN(date.getTime()) ? value : date.toLocaleString("zh-TW");
   }
 
+  function invoiceNumber(order) {
+    const invoiceNo = String(order?.invoice_no || "").trim();
+    return /^[A-Za-z0-9]{10}$/.test(invoiceNo) ? invoiceNo.toUpperCase() : "";
+  }
+
   function buildOrderCard(order) {
     const orderId = order?.id || "";
     const orderNo = String(order?.order_no || "").trim();
@@ -30,23 +35,48 @@
     const totalAmount = formatPrice(order?.total_amount || 0);
     const totalItems = Number(order?.total_items || 0);
     const status = order?.status || "pending";
+    const labels = window.ShopOrderCardStatus || {};
     const createdAt = formatDate(order?.created_at);
+    const physical = typeof labels.isPhysical === "function"
+      ? labels.isPhysical(order)
+      : order?.fulfillment_channel === "physical_manual";
+    const cvs = typeof labels.isCvs === "function" ? labels.isCvs(order) : order?.fulfillment_channel === "physical_cvs";
+    const invoiceNo = invoiceNumber(order);
+    const paymentText = typeof labels.paymentLabel === "function" ? labels.paymentLabel(order) : status;
+    const shipText = typeof labels.logisticsLabel === "function" ? labels.logisticsLabel(order) : "";
+    const memberText = typeof labels.memberStatus === "function" ? labels.memberStatus(order) : "";
+    const payMethodText = typeof labels.paymentMethodLabel === "function" ? labels.paymentMethodLabel(order) : "";
+    const fact = (label, value) => value
+      ? `<div class="orders-fact"><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`
+      : "";
 
     return `
       <article class="orders-card">
         <div class="orders-meta">
-          <div>
-            <h3>訂單 ${escapeHtml(displayOrderNo)}</h3>
-            <div>${escapeHtml(createdAt)}</div>
-          </div>
-          <div>
-            <div>狀態：${escapeHtml(status)}</div>
-            <div>總額：${escapeHtml(totalAmount)}</div>
-            <div>共 ${totalItems} 件</div>
-          </div>
+          <h3>訂單 ${escapeHtml(displayOrderNo)}</h3>
+          <p class="orders-time">${escapeHtml(createdAt)}</p>
+          <dl class="orders-facts">
+            ${physical
+              ? fact("狀態", memberText) + fact("付款", paymentText) + fact("出貨", shipText) + fact("付款方式", payMethodText)
+              : cvs
+                ? fact("狀態", paymentText || status)
+                : fact("狀態", status)}
+            ${fact("總額", `${totalAmount}（共 ${totalItems} 件）`)}
+            ${physical ? `
+              ${fact("配送", "郵局小包掛號")}
+              ${fact("運費", order.shipping_fee == null ? "" : formatPrice(order.shipping_fee))}
+              ${fact("收件人", order.recipient_name || "尚未填寫")}
+              ${fact("手機", order.recipient_phone || "尚未填寫")}
+              ${fact("收件地址", order.recipient_address || "尚未填寫")}
+              ${fact("商店編號", String(order.merchant_trade_no || "").trim())}
+              ${fact("物流業者", order.shipping_carrier || "")}
+              ${fact("物流單號", order.logistics_no || "")}
+              ${fact("發票", invoiceNo || (order.invoice_status === "failed" ? "開票未完成" : ""))}
+            ` : ""}
+          </dl>
         </div>
         <div class="orders-items" id="order-items-${escapeHtml(orderId)}"></div>
-        <button class="orders-toggle" type="button" data-order-id="${escapeHtml(orderId)}">查看詳情</button>
+        <button class="orders-toggle" type="button" data-order-id="${escapeHtml(orderId)}" data-shipping-fee="${Number(order?.shipping_fee || 0)}" data-total-amount="${Number(order?.total_amount || 0)}">查看詳情</button>
       </article>
     `;
   }

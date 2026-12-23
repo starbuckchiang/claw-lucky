@@ -17,13 +17,55 @@
 }
 
 .orders-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
+  display: grid;
+  gap: 0.45rem;
   margin-bottom: 0.75rem;
   color: #6b4c2f;
-  flex-wrap: wrap;
+}
+
+.orders-time {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.orders-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem 1rem;
+  margin: 0.45rem 0 0;
+  align-items: start;
+}
+
+.orders-fact {
+  min-width: 0;
+  display: grid;
+  gap: 0.12rem;
+}
+
+.orders-facts dt {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #8a5a2b;
+}
+
+.orders-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 820px) {
+  .orders-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .orders-facts {
+    grid-template-columns: 1fr;
+  }
 }
 
 .orders-items {

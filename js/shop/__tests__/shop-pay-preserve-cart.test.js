@@ -38,7 +38,8 @@ function loadShopPay({ search = "", sessionProduct = "stale-product-id" } = {}) 
   global.sessionStorage = {
     store: { "clawLucky.shopPay.product": sessionProduct },
     getItem(key) { return this.store[key] || null; },
-    setItem(key, value) { this.store[key] = String(value); }
+    setItem(key, value) { this.store[key] = String(value); },
+    removeItem(key) { delete this.store[key]; }
   };
   global.document = {
     addEventListener() {},
@@ -92,6 +93,16 @@ test("startCheckout from cart with leftover session product never calls addToCar
     currentTarget: { entries: () => [] }
   });
   assert.deepEqual(addToCartCalls, []);
+});
+
+test("checkout retry reuses the same idempotency key until payment settles", () => {
+  const { ShopPaySource } = loadShopPay();
+  const first = ShopPaySource.checkoutKey();
+  const second = ShopPaySource.checkoutKey();
+  assert.equal(first, second);
+  ShopPaySource.clearCheckoutIdentity();
+  const third = ShopPaySource.checkoutKey();
+  assert.notEqual(third, first);
 });
 
 test("startCheckout from product page calls addToCart once", async () => {

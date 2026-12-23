@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lucky Shop｜人工出貨</title>
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/shop/good.css?v=20260706" />
+  <link rel="stylesheet" href="./css/shop/shop-sim.css?v=20261127-1" />
+</head>
+<body class="shop-sim-page">
+  <main class="good-page">
+    <section class="good-section">
+      <h1 class="good-section-title">人工出貨</h1>
+      <p class="shop-sim-warning">只能登記已付款訂單的物流業者、物流單號與出貨狀態。這裡不能把訂單改成已付款。</p>
+      <p id="manualShipAlert" class="shop-sim-alert" role="alert" hidden></p>
+      <form id="manualShipForm" class="shop-sim-form" autocomplete="off">
+        <label class="shop-sim-field"><span>訂單編號</span><input name="orderId" required placeholder="訂單 id 或 LUCK-YYMMDD-流水號" /></label>
+        <label class="shop-sim-field"><span>物流業者</span><input name="carrier" required maxlength="20" value="郵局" /></label>
+        <label class="shop-sim-field"><span>物流單號</span><input name="trackingNo" required pattern="[A-Za-z0-9-]{4,40}" /></label>
+        <label class="shop-sim-field"><span>出貨狀態</span>
+          <select name="status">
+            <option value="已付款／待人工出貨">已付款／待人工出貨</option>
+            <option value="已出貨">已出貨</option>
+          </select>
+        </label>
+        <button class="good-btn good-btn-primary" type="submit">儲存出貨資料</button>
+      </form>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js?v=20260710-3"></script>
+  <script src="./js/user.js?v=20260710-2"></script>
+  <script>
+    document.getElementById("manualShipForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const alertBox = document.getElementById("manualShipAlert");
+      const data = Object.fromEntries(new FormData(event.currentTarget).entries());
+      alertBox.hidden = true;
+      const session = await window.supabaseClient.auth.getSession();
+      const token = String(session?.data?.session?.access_token || "").trim();
+      if (!token) {
+        alertBox.hidden = false;
+        alertBox.textContent = "請先以管理員帳號登入。";
+        return;
+      }
+      const { data: result, error } = await window.supabaseClient.functions.invoke("shop-physical", {
+        body: { action: "manual-ship", ...data },
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const message = error || !result?.ok
+        ? (result?.error?.message || "沒有儲存。請確認這是已付款的人工寄件訂單，而且目前帳號有管理權限。")
+        : "已儲存出貨資料。付款狀態沒有被改動。";
+      alertBox.hidden = false;
+      alertBox.textContent = message;
+    });
+  </script>
+</body>
+</html>
