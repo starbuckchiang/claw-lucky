@@ -26,9 +26,9 @@ import { applyMpgNotify, createCodShipment, createPaidCvsShipment, createPhysica
 const key = "12345678901234567890123456789012";
 const iv = "1234567890123456";
 
-test("only an explicit sandbox environment resolves a host", () => {
+test("only an explicit sandbox or production environment resolves a host", () => {
   assert.equal(resolveShopHosts("sandbox")?.mpg, "https://ccore.newebpay.com/MPG/mpg_gateway");
-  assert.equal(resolveShopHosts("production"), null);
+  assert.equal(resolveShopHosts("production")?.mpg, "https://core.newebpay.com/MPG/mpg_gateway");
   assert.equal(resolveShopHosts("https://core.newebpay.com"), null);
 });
 
@@ -38,10 +38,11 @@ test("logistics requests use newebpay plus the eight-digit company id", () => {
   assert.equal(logisticsRequestHeaders("94015483")?.["User-Agent"], "newebpay_94015483");
 });
 
-test("missing sandbox settings are names only", () => {
+test("missing shop settings are names only", () => {
   const config = readSandboxConfig({ NEWEBPAY_ENV: "production" });
   assert.equal(config.ok, false);
-  assert.deepEqual(config.missing.includes("NEWEBPAY_ENV"), true);
+  assert.equal(config.missing.includes("NEWEBPAY_ENV"), false);
+  assert.equal(config.missing.includes("NEWEBPAY_MERCHANT_ID"), true);
   assert.equal(JSON.stringify(config).includes(key), false);
 });
 
@@ -63,6 +64,8 @@ test("sandbox opens convenience-store cash on delivery and production keeps it c
     SHOP_PUBLIC_ORIGIN: "https://example.test",
     NEWEBPAY_C2C_COD_ENABLED: "sandbox",
   });
+  assert.equal(production.ok, true);
+  assert.equal(production.hosts?.mpg, "https://core.newebpay.com/MPG/mpg_gateway");
   assert.equal(production.codEnabled, false);
   assert.match(codAvailable({ codEnabled: false }).reason, /尚未開放/);
 });

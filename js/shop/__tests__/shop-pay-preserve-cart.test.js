@@ -95,6 +95,14 @@ test("startCheckout from cart with leftover session product never calls addToCar
   assert.deepEqual(addToCartCalls, []);
 });
 
+test("shop-pay.js sends sandbox pages to ccore and production pages to core", () => {
+  assert.match(paySource, /typeof SUPABASE_URL !== "undefined"/);
+  assert.match(paySource, /aqdjbssfczsmruntinne\.supabase\.co/);
+  assert.match(paySource, /umtqpstacjdwxcvcirbl\.supabase\.co/);
+  assert.match(paySource, /https:\/\/ccore\.newebpay\.com\/MPG\/mpg_gateway/);
+  assert.match(paySource, /https:\/\/core\.newebpay\.com\/MPG\/mpg_gateway/);
+});
+
 test("checkout retry reuses the same idempotency key until payment settles", () => {
   const { ShopPaySource } = loadShopPay();
   const first = ShopPaySource.checkoutKey();

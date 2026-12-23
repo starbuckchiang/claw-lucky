@@ -1,8 +1,7 @@
 /**
- * Day 2 physical-goods NewebPay helpers.
- * Sandbox hosts are selected only when NEWEBPAY_ENV is exactly "sandbox".
- * Production hosts are named so they are never inferred from a URL prefix,
- * and this module refuses to return them.
+ * Shop NewebPay helpers.
+ * Hosts are selected only when NEWEBPAY_ENV is exactly "sandbox" or "production".
+ * Production hosts are never inferred from a URL prefix.
  * HashKey / HashIV are arguments, never constants.
  */
 
@@ -22,8 +21,10 @@ const HOSTS = {
 } as const;
 
 export function resolveShopHosts(environment: unknown): { mpg: string; logistic: string } | null {
-  if (String(environment ?? "").trim().toLowerCase() !== "sandbox") return null;
-  return HOSTS.sandbox;
+  const env = String(environment ?? "").trim().toLowerCase();
+  if (env === "sandbox") return HOSTS.sandbox;
+  if (env === "production") return HOSTS.production;
+  return null;
 }
 
 export function phpUrlEncode(value: string): string {
@@ -185,7 +186,8 @@ export function shopPublicPage(base: string, page: string, params: Record<string
 
 export function readSandboxConfig(env: Record<string, string | undefined>) {
   const missing: string[] = [];
-  if (String(env.NEWEBPAY_ENV || "").trim().toLowerCase() !== "sandbox") missing.push("NEWEBPAY_ENV");
+  const environment = String(env.NEWEBPAY_ENV || "").trim().toLowerCase();
+  if (environment !== "sandbox" && environment !== "production") missing.push("NEWEBPAY_ENV");
   for (const name of ["NEWEBPAY_MERCHANT_ID", "NEWEBPAY_HASH_KEY", "NEWEBPAY_HASH_IV", "SHOP_PUBLIC_ORIGIN"]) {
     if (!String(env[name] || "").trim()) missing.push(name);
   }
@@ -198,8 +200,9 @@ export function readSandboxConfig(env: Record<string, string | undefined>) {
   if (suppliedOrigin && !origin && !missing.includes("SHOP_PUBLIC_ORIGIN")) missing.push("SHOP_PUBLIC_ORIGIN");
   const hosts = resolveShopHosts(env.NEWEBPAY_ENV);
   if (!hosts && !missing.includes("NEWEBPAY_ENV")) missing.push("NEWEBPAY_ENV");
+  const sandbox = environment === "sandbox";
   const codFlag = String(env.NEWEBPAY_C2C_COD_ENABLED ?? "sandbox").trim().toLowerCase();
-  const codEnabled = Boolean(hosts) && codFlag !== "off" && codFlag !== "false" && codFlag !== "0";
+  const codEnabled = sandbox && Boolean(hosts) && codFlag !== "off" && codFlag !== "false" && codFlag !== "0";
   const ubn = String(env.NEWEBPAY_UBN || "").trim();
   return {
     ok: missing.length === 0 && Boolean(hosts),
@@ -209,6 +212,7 @@ export function readSandboxConfig(env: Record<string, string | undefined>) {
     hashIV: iv,
     origin,
     hosts,
+    environment,
     codEnabled,
     ubn,
   };

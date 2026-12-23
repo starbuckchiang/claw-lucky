@@ -13,7 +13,7 @@ PR #8 維持 OPEN，目標仍是 Day 1，本輪不合入。超商物流留在 Da
 | --- | --- | --- | --- |
 | Day 3 獨立 Giveme 開票 | 通過 | 實測（沿用） | `OR42390675`，NT$2，載具 `LUCK-261207-900001`。未關聯商城訂單，未回填。 |
 | 本輪商城訂單自動開票 | 通過 | 實測 | 新單 `LUCK-261223-000001` 付款成功後開出 `OR42390898`，回寫同一筆訂單。Giveme 查詢 `totalFee=90`。 |
-| 正式開票準備 | 未就緒 | 唯讀盤點 | Production 沒有 `INVOICE_GATEWAY_URL`／`INVOICE_GATEWAY_TOKEN`，沒有商城 MPG Function，也沒有固定 HTTPS gateway。本機 Cloudflare quick tunnel 不能當正式路徑。 |
+| 正式開票準備 | 未就緒 | 唯讀盤點 | 營運已確認：gateway 主機沿用這台電腦，出口 IPv4 `114.32.172.191`，不更換。正式 Giveme 與測試同一主機 `https://www.giveme.com.tw/invoice.do`，只有登入帳密不同。Production 仍沒有 `INVOICE_GATEWAY_URL`／`INVOICE_GATEWAY_TOKEN`，沒有商城 MPG Function。目前 HTTPS 入口是暫時 Cloudflare quick tunnel，不能當正式 `INVOICE_GATEWAY_URL`。正式開票改讀本機有值的 `claw-lucky/invoice-gateway/.env`，開票主機仍是 `https://www.giveme.com.tw/invoice.do`。 |
 
 ## Sandbox 部署
 
@@ -54,10 +54,13 @@ PR #8 維持 OPEN，目標仍是 Day 1，本輪不合入。超商物流留在 Da
 - Function：有 `shop-ops` v28、藍新訂閱／贊助 Function；沒有 `shop-physical`、`shop-newebpay-mpg-notify`、`shop-newebpay-mpg-return`。
 - Secrets 名稱：有 `NEWEBPAY_ENV`、`NEWEBPAY_MERCHANT_ID`、`NEWEBPAY_HASH_KEY`、`NEWEBPAY_HASH_IV`、`NEWEBPAY_NOTIFY_URL`、`SHOP_PUBLIC_ORIGIN`。沒有 `INVOICE_GATEWAY_URL`、`INVOICE_GATEWAY_TOKEN`、`NEWEBPAY_RETURN_URL`。值未讀取。
 - 正式信用卡一次付清資格與正式 MPG 商店後台：未登入藍新正式後台，未驗。
-- 固定 IP gateway：目前只有本機測試 gateway + 暫時 tunnel。正式 Supabase 尚無安全 HTTPS 呼叫路徑。
+- 固定 IP gateway 主機：營運確認沿用目前這台電腦，不更換。出口 IPv4 仍是 `114.32.172.191`。本機 gateway 目前在 `127.0.0.1:8787`，且只載入測試帳密、`GIVEME_API_MODE=test`。
+- 正式 Giveme 主機：營運確認與測試相同，`https://www.giveme.com.tw/invoice.do`。程式已固定呼叫這個主機。差別只在正式登入帳密。
+- 正式帳密來源：營運確認改用有值的 `claw-lucky/invoice-gateway/.env`。三個欄位都有值，且與測試檔不同。值未記錄。Sandbox 繼續只用測試帳密。
+- HTTPS 呼叫路徑：Sandbox 目前走 `https://course-diagnosis-plains-mono.trycloudflare.com`。這是暫時 quick tunnel，網址會變，不能寫進正式 `INVOICE_GATEWAY_URL`。正式仍需要這台主機上的固定 HTTPS 位址。
 - 回退：維持 Pages `3ad15d8`。正式商城 Function 尚未部署，沒有正式切換可回退。
 - 前端 `shop-pay.js` 與 Function `readSandboxConfig` 仍只允許 Sandbox `ccore.newebpay.com`。正式切換需要另一次明確改動。
 
 ## 第一批是否可以正式部署
 
-不可以。Sandbox 已走完「信用卡付款 → 自動開票 → 發票號回寫同一筆訂單」，購物車、重試識別碼、會員文案與人工寄件也已補上。正式站仍缺商城 Function、正式 migration、固定 HTTPS invoice gateway、正式發票 secrets、正式 MPG／Return 設定，以及把 Sandbox 鎖定改成正式端點的發布決定。這些完成前，不建立正式訂單，也不做真實扣款。
+不可以。Sandbox 已走完「信用卡付款 → 自動開票 → 發票號回寫同一筆訂單」，購物車、重試識別碼、會員文案與人工寄件也已補上。營運已確認 gateway 主機不更換、正式 Giveme 與測試同一主機。正式站仍缺商城 Function、正式 migration、這台主機上的固定 HTTPS 入口、正式發票 secrets、正式 MPG／Return 設定，以及把 Sandbox 鎖定改成正式端點的發布決定。正式 Giveme 帳密已指定使用有值的 `invoice-gateway/.env`。這些完成前，不建立正式訂單，也不做真實扣款。

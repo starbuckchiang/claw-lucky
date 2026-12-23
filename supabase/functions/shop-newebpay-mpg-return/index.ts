@@ -9,7 +9,7 @@ Deno.serve(async (req) => {
   let merchantTradeNo = String(fields.MerchantOrderNo || "");
   if (!merchantTradeNo && fields.TradeInfo) {
     const config = readSandboxConfig(env);
-    if (!config.ok) return new Response("Sandbox 設定不足，尚未核對付款。", { status: 503 });
+    if (!config.ok) return new Response("付款設定不足，尚未核對付款。", { status: 503 });
     const payload = await openMpgPayload(fields, config.hashKey, config.hashIV, config.merchantId);
     const result = payload && typeof payload.Result === "object" && payload.Result
       ? payload.Result as Record<string, unknown>

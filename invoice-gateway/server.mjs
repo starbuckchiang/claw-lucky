@@ -1,12 +1,17 @@
 import { createServer } from "node:http";
 import { handleInvoiceGateway } from "./giveme-b2c.mjs";
-import { credentialPresence, loadGivemeTestCredentials } from "./load-test-credentials.mjs";
+import {
+  credentialPresence,
+  loadGivemeCredentials,
+  resolveGivemeMode,
+} from "./load-credentials.mjs";
 
 const port = Number(process.env.INVOICE_GATEWAY_PORT || 8787);
-const credentials = loadGivemeTestCredentials(process.env);
+const mode = resolveGivemeMode(process.env);
+const credentials = loadGivemeCredentials({ ...process.env, GIVEME_API_MODE: mode });
 const env = {
   ...process.env,
-  GIVEME_API_MODE: "test",
+  GIVEME_API_MODE: mode,
   GIVEME_API_URL: process.env.GIVEME_API_URL || "https://www.giveme.com.tw/invoice.do?action=addB2C",
   GIVEME_UNCODE: credentials.uncode,
   GIVEME_IDNO: credentials.idno,
@@ -26,7 +31,7 @@ const server = createServer(async (req, res) => {
   if (req.method === "GET" && (req.url === "/health" || req.url === "/")) {
     send(res, 200, {
       ok: true,
-      mode: "test",
+      mode,
       credentials: credentialPresence(credentials),
       token: env.INVOICE_GATEWAY_TOKEN ? "set" : "missing",
     });
@@ -60,7 +65,7 @@ server.listen(port, "127.0.0.1", () => {
   process.stdout.write(`${JSON.stringify({
     listening: true,
     port,
-    mode: "test",
+    mode,
     credentials: credentialPresence(credentials),
     token: env.INVOICE_GATEWAY_TOKEN ? "set" : "missing",
   })}\n`);

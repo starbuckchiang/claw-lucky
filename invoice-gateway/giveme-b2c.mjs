@@ -41,7 +41,8 @@ export function buildQueryBody(invoiceNo, credentials, nowMs) {
 export const GIVEME_ADD_B2C_URL = "https://www.giveme.com.tw/invoice.do?action=addB2C";
 
 export function givemeLiveAllowed(env) {
-  if (String(env.GIVEME_API_MODE || "") !== "test") return false;
+  const mode = String(env.GIVEME_API_MODE || "").trim().toLowerCase();
+  if (mode !== "test" && mode !== "production") return false;
   const url = String(env.GIVEME_API_URL || GIVEME_ADD_B2C_URL);
   try {
     const parsed = new URL(url);

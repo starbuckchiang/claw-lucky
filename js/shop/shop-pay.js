@@ -1,7 +1,19 @@
 (function () {
   const SANDBOX_MPG = "https://ccore.newebpay.com/MPG/mpg_gateway";
+  const PRODUCTION_MPG = "https://core.newebpay.com/MPG/mpg_gateway";
   const KEY = "clawLucky.shopPay.key";
   const TRADE = "clawLucky.shopPay.trade";
+
+  function allowedMpgGateway() {
+    const supabaseUrl = String(
+      window.SUPABASE_URL
+      || (typeof SUPABASE_URL !== "undefined" ? SUPABASE_URL : "")
+      || ""
+    );
+    if (supabaseUrl.includes("aqdjbssfczsmruntinne.supabase.co")) return SANDBOX_MPG;
+    if (supabaseUrl.includes("umtqpstacjdwxcvcirbl.supabase.co")) return PRODUCTION_MPG;
+    return "";
+  }
 
   function alertBox(message) {
     const el = document.getElementById("shopPayAlert");
@@ -66,8 +78,8 @@
   }
 
   function postForm(action, fields) {
-    if (action !== SANDBOX_MPG) {
-      throw new Error("只允許送到藍新 Sandbox");
+    if (!action || action !== allowedMpgGateway()) {
+      throw new Error("付款主機與目前環境不符。");
     }
     const form = document.createElement("form");
     form.method = "post";
@@ -101,7 +113,9 @@
     const payButton = document.createElement("button");
     payButton.type = "button";
     payButton.className = "good-btn good-btn-primary";
-    payButton.textContent = "到藍新 Sandbox 信用卡一次付清";
+    payButton.textContent = allowedMpgGateway() === PRODUCTION_MPG
+      ? "到藍新信用卡一次付清"
+      : "到藍新 Sandbox 信用卡一次付清";
     payButton.addEventListener("click", async () => {
       try {
         const mpg = await invoke({ action: "mpg", merchantTradeNo: created.merchant_trade_no });

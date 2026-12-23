@@ -87,7 +87,7 @@ export async function mpgFormForOrder(input: {
     timeStamp: input.now || Math.floor(Date.now() / 1000),
   });
   if (!assertMpgBrowserFields(fields)) return fail(500, "NEWEBPAY_CONFIG", "付款欄位不完整。");
-  if (resolveShopHosts("sandbox")?.mpg !== config.hosts.mpg) return fail(500, "NEWEBPAY_ENV", "Sandbox gateway mismatch.");
+  if (resolveShopHosts(config.environment)?.mpg !== config.hosts.mpg) return fail(500, "NEWEBPAY_ENV", "NewebPay gateway mismatch.");
   return { status: 200, body: { ok: true, data: { gateway: config.hosts.mpg, fields, view: publicOrderView(order) } } };
 }
 

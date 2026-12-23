@@ -49,12 +49,17 @@ test("the fixed-IP gateway does not call Giveme when no test mode exists", async
     fetchImpl,
   });
   const production = givemeLiveAllowed({
+    GIVEME_API_MODE: "production",
+    GIVEME_API_URL: "https://www.giveme.com.tw/invoice.do?action=addB2C",
+  });
+  const sandbox = givemeLiveAllowed({
     GIVEME_API_MODE: "test",
     GIVEME_API_URL: "https://www.giveme.com.tw/invoice.do?action=addB2C",
   });
   assert.equal(blocked.status, 409);
   assert.equal(blocked.body.error, "giveme_live_blocked");
   assert.equal(production, true);
+  assert.equal(sandbox, true);
   assert.equal(called, 0);
   assert.equal(JSON.stringify(blocked).includes("gateway-token"), false);
 });
