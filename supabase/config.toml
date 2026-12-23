@@ -1,0 +1,8 @@
+# Batch 1 shop checkout. NewebPay notify/return cannot send a Supabase JWT.
+# Signature checks stay inside each function.
+
+[functions.shop-newebpay-mpg-notify]
+verify_jwt = false
+
+[functions.shop-newebpay-mpg-return]
+verify_jwt = false
