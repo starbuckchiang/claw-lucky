@@ -27,7 +27,7 @@
 
 Secrets：`NEWEBPAY_ENV=production`、`NEWEBPAY_C2C_COD_ENABLED=off`、`INVOICE_GATEWAY_URL=https://invoice.magic-snail.tw/`、`INVOICE_GATEWAY_TOKEN`、`SHOP_CHECKOUT_ENABLED`。
 
-Migration：`20261202000100`、`20261203000100`、`20261207000100`、`20261207000200`、`20261222000100`、`20261222000200`、`20261222000300`、`20261230000100`。
+Migration：`20261202000100`、`20261203000100`、`20261207000100`、`20261207000200`、`20261222000100`、`20261222000200`、`20261222000300`、`20261230000100`、`20261230000200`。
 不套用 `20261030000100`、`20261101000100`、`20261214000100`。
 
 Function：`shop-physical`（需登入）、`shop-newebpay-mpg-notify`、`shop-newebpay-mpg-return`（後兩者 `verify_jwt=false`，由程式驗簽）。
@@ -37,7 +37,7 @@ Function：`shop-physical`（需登入）、`shop-newebpay-mpg-notify`、`shop-n
 - `SHOP_CHECKOUT_ENABLED`：正式環境只有值為 `on` 才能建單與取得付款表單。關閉時 notify、return 與管理員出貨照常運作。
 - 正式環境限已完成 Email 或 Google 驗證的會員結帳，規則與既有正式 MPG 相同。
 - 正式環境關閉所有超商物流動作。
-- 購物車、價格或收件資料變更時，取消舊的待付款單並重建。
+- 購物車、價格或收件資料變更時，取消舊的待付款單並重建。舊單的付款頁仍有效時不允許替換，避免重複付款。
 - 預留逾時的訂單不能再開付款頁；付款頁限時最多 900 秒。逾時後才入帳會重新扣庫存，不足時標示「已付款／待確認庫存」。
 - 開票結果不明或開票中斷超過 2 分鐘，轉人工核對，不自動重送。
 - `shop_manual_ship.html` 可讓管理員載入已付款訂單的收件資料。

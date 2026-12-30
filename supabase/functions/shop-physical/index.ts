@@ -43,6 +43,11 @@ function repoFrom(client: ReturnType<typeof createServiceClient>) {
       if (error) throw error;
       return data;
     },
+    async openShopMpgWindow(userId: string, merchantTradeNo: string) {
+      const { data, error } = await client.rpc("open_shop_mpg_window", { p_user_id: userId, p_merchant_trade_no: merchantTradeNo });
+      if (error) throw error;
+      return data;
+    },
     async getOwnOrder(userId: string, merchantTradeNo: string) {
       const { data, error } = await client.from("orders").select("*")
         .eq("user_id", userId)
@@ -79,14 +84,17 @@ function repoFrom(client: ReturnType<typeof createServiceClient>) {
       return String(data?.id || "");
     },
     async listPaidManualOrders() {
-      const { data, error } = await client.from("orders")
+      const paid = () => client.from("orders")
         .select("order_no,paid_at,total_amount,recipient_name,recipient_phone,recipient_address,logistics_status,shipping_carrier,logistics_no,invoice_status,invoice_no,invoice_error,order_items(product_name,quantity)")
         .eq("fulfillment_channel", "physical_manual")
-        .eq("payment_status", "paid")
-        .order("paid_at", { ascending: false })
-        .limit(50);
-      if (error) throw error;
-      return data || [];
+        .eq("payment_status", "paid");
+      // Every unshipped order, oldest first, followed by recent shipments.
+      const [open, shipped] = await Promise.all([
+        paid().neq("logistics_status", "已出貨").order("paid_at", { ascending: true }),
+        paid().eq("logistics_status", "已出貨").order("paid_at", { ascending: false }).limit(20),
+      ]);
+      if (open.error || shipped.error) throw open.error || shipped.error;
+      return [...(open.data || []), ...(shipped.data || [])];
     },
     async adminShipManual(args: Record<string, unknown>) {
       const { data, error } = await client.rpc("admin_ship_shop_manual", {
@@ -186,6 +194,7 @@ Deno.serve(async (req) => {
       : /recipient (name|phone|email) is invalid/i.test(raw) ? "RECIPIENT_INVALID"
       : /not found or not enabled/i.test(raw) ? "PRODUCT_UNAVAILABLE"
       : /outside the checkout limit/i.test(raw) ? "AMOUNT_LIMIT"
+      : /payment in progress/i.test(raw) ? "PAYMENT_IN_PROGRESS"
       : "CHECKOUT_FAILED";
     if (code === "CHECKOUT_FAILED") console.error(JSON.stringify({ event: "shop_physical_failed", correlationId, action, reason: raw.slice(0, 120) }));
     const messages: Record<string, string> = {
@@ -197,6 +206,7 @@ Deno.serve(async (req) => {
       STALE_KEY: "idempotency key is stale",
       RECIPIENT_INVALID: "請確認收件人、手機與電子郵件格式。",
       PRODUCT_UNAVAILABLE: "購物車中有已下架的商品，請移除後再試。",
+      PAYMENT_IN_PROGRESS: "你有一筆訂單的付款頁仍在有效期間。請用原本的購物車與收件資料繼續付款，或等最多 18 分鐘後再修改重送。",
       AMOUNT_LIMIT: "單筆訂單金額需在 NT$20,000 以內。",
       CHECKOUT_FAILED: /idempotency key/i.test(raw) ? "idempotency key is stale" : "系統暫時無法處理，請稍後再試。",
     };

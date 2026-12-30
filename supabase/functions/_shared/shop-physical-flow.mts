@@ -92,6 +92,10 @@ export async function mpgFormForOrder(input: {
     const remaining = Math.floor(Date.parse(String(order.reserved_until)) / 1000) - now;
     if (!Number.isFinite(remaining) || remaining < 60) return fail(409, "RESERVATION_EXPIRED", "這筆訂單已逾時，請重新建立訂單。");
     tradeLimit = remaining;
+    if (typeof input.repo.openShopMpgWindow === "function") {
+      tradeLimit = Number(await input.repo.openShopMpgWindow(input.userId, String(order.merchant_trade_no)));
+      if (!(tradeLimit >= 60)) return fail(409, "RESERVATION_EXPIRED", "這筆訂單已逾時，請重新建立訂單。");
+    }
   }
   if (order.fulfillment_channel === "physical_cvs" && !order.pickup_store_id) {
     return fail(409, "STORE_REQUIRED", "請先選擇取貨門市。");
