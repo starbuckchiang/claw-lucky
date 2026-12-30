@@ -24,6 +24,7 @@ export type InvoiceOrder = {
   merchant_trade_no?: unknown;
   total_amount?: unknown;
   shipping_fee?: unknown;
+  fulfillment_channel?: unknown;
   paid_at?: unknown;
   recipient_email?: unknown;
   invoice_status?: string | null;
@@ -193,8 +194,8 @@ export async function issueShopInvoice(input: {
     if (result.ok) {
       const invoiceNo = acceptInvoiceNo(result.invoiceNo);
       if (!invoiceNo) {
-        await input.repo.failShopInvoice(input.order.id, "invoice_number_missing");
-        return { outcome: "failed", error: "invoice_number_missing" };
+        await input.repo.failShopInvoice(input.order.id, "outcome_unknown");
+        return { outcome: "manual_review", error: "outcome_unknown" };
       }
       const saved = await input.repo.completeShopInvoice(input.order.id, invoiceNo);
       if (saved.result !== "issued") return { outcome: "duplicate" };
@@ -239,7 +240,7 @@ export function createInvoiceGateway(
         response = await fetchImpl(url, {
           method: "POST",
           redirect: "manual",
-          signal: AbortSignal.timeout(15000),
+          signal: AbortSignal.timeout(30000),
           headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
           body: JSON.stringify(payload),
         });
@@ -250,19 +251,54 @@ export function createInvoiceGateway(
         }
         return { ok: false, retryable: false, error: "outcome_unknown" };
       }
-      if (!response.ok) return { ok: false, retryable: true, error: "gateway_rejected" };
-      let body: { ok?: unknown; invoiceNo?: unknown };
+      let body: { ok?: unknown; invoiceNo?: unknown; error?: unknown } = {};
       try {
-        body = await response.json() as { ok?: unknown; invoiceNo?: unknown };
+        body = (await response.json() as typeof body) || {};
       } catch (_error) {
-        return { ok: false, retryable: true, error: "gateway_rejected" };
+        body = {};
+      }
+      if (!response.ok) {
+        // Retry only when the request provably never reached Giveme.
+        if (response.status === 401 && body.error === "unauthorized") return { ok: false, retryable: true, error: "gateway_unauthorized" };
+        if (response.status === 409 && body.error === "giveme_live_blocked") return { ok: false, retryable: true, error: "giveme_live_blocked" };
+        if (response.status === 400 && (body.error === "invalid_json" || body.error === "invalid_payload")) return { ok: false, retryable: true, error: "gateway_invalid_payload" };
+        if (response.status === 530) return { ok: false, retryable: true, error: "gateway_unavailable" };
+        return { ok: false, retryable: false, error: "outcome_unknown" };
       }
       if (body.ok === true && acceptInvoiceNo(body.invoiceNo)) {
         return { ok: true, invoiceNo: acceptInvoiceNo(body.invoiceNo) };
       }
-      return { ok: false, retryable: true, error: "invoice_number_missing" };
+      return { ok: false, retryable: false, error: "outcome_unknown" };
     },
   };
+}
+
+/** Checks gateway reachability and mode. Never issues an invoice. */
+export async function probeInvoiceGateway(
+  env: Record<string, string | undefined>,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: boolean; mode?: string; error?: string }> {
+  const url = readGatewayUrl(env[INVOICE_GATEWAY_URL]);
+  const token = String(env[INVOICE_GATEWAY_TOKEN] || "");
+  if (!url || !token) return { ok: false, error: "gateway_not_configured" };
+  const expected = String(env.NEWEBPAY_ENV || "").trim().toLowerCase() === "production" ? "production" : "test";
+  try {
+    const response = await fetchImpl(new URL("/health", url).toString(), {
+      method: "GET",
+      redirect: "manual",
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) return { ok: false, error: `gateway_http_${response.status}` };
+    const body = await response.json() as { ok?: unknown; mode?: unknown; token?: unknown; credentials?: Record<string, unknown> };
+    const mode = String(body.mode || "");
+    const credentials = body.credentials || {};
+    const ready = body.token === "set" && ["uncode", "idno", "password"].every((name) => credentials[name] === "set");
+    if (body.ok !== true || !ready) return { ok: false, mode, error: "gateway_not_ready" };
+    if (mode !== expected) return { ok: false, mode, error: "gateway_mode_mismatch" };
+    return { ok: true, mode };
+  } catch (_error) {
+    return { ok: false, error: "gateway_unreachable" };
+  }
 }
 
 export function claimInvoice(order: InvoiceOrder, now = Date.now()): { result: string } {
@@ -274,6 +310,8 @@ export function claimInvoice(order: InvoiceOrder, now = Date.now()): { result: s
   if (order.invoice_status === "issuing") {
     const claimedAt = Date.parse(String(order.invoice_claimed_at || ""));
     if (Number.isFinite(claimedAt) && now - claimedAt < CLAIM_STALE_MS) return { result: "in_progress" };
+    failInvoice(order, "outcome_unknown");
+    return { result: "manual_review" };
   }
   order.invoice_status = "issuing";
   order.invoice_retry_status = "issuing";

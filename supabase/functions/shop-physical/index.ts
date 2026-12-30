@@ -78,6 +78,16 @@ function repoFrom(client: ReturnType<typeof createServiceClient>) {
       if (error) throw error;
       return String(data?.id || "");
     },
+    async listPaidManualOrders() {
+      const { data, error } = await client.from("orders")
+        .select("order_no,paid_at,total_amount,recipient_name,recipient_phone,recipient_address,logistics_status,shipping_carrier,logistics_no,invoice_status,invoice_no,invoice_error,order_items(product_name,quantity)")
+        .eq("fulfillment_channel", "physical_manual")
+        .eq("payment_status", "paid")
+        .order("paid_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      return data || [];
+    },
     async adminShipManual(args: Record<string, unknown>) {
       const { data, error } = await client.rpc("admin_ship_shop_manual", {
         p_admin_user_id: args.userId,
@@ -90,6 +100,20 @@ function repoFrom(client: ReturnType<typeof createServiceClient>) {
       return data;
     },
   };
+}
+
+async function listManualOrders(userId: string, repo: ReturnType<typeof repoFrom>) {
+  if (!(await repo.isAdmin(userId))) {
+    return { status: 403, body: { ok: false, error: { code: "NOT_ADMIN", message: "沒有管理權限。" } } };
+  }
+  return { status: 200, body: { ok: true, data: await repo.listPaidManualOrders() } };
+}
+
+// Same membership rule as the existing production one-time MPG checkout.
+// deno-lint-ignore no-explicit-any
+function isVerifiedMember(user: any) {
+  if (user.is_anonymous === true) return false;
+  return Boolean(user.email_confirmed_at) || (user.identities || []).some((item: { provider?: string }) => item?.provider === "google");
 }
 
 async function noteManualShipment(
@@ -131,6 +155,10 @@ Deno.serve(async (req) => {
   }
   const repo = repoFrom(createServiceClient());
   const action = String((body as { action?: string }).action || "create");
+  const buying = action !== "manual-ship" && action !== "manual-orders";
+  if (buying && String(Deno.env.get("NEWEBPAY_ENV") || "").trim().toLowerCase() === "production" && !isVerifiedMember(user)) {
+    return jsonResponse(403, { ok: false, error: { code: "IDENTITY_NOT_VERIFIED", message: "請先登入會員並完成 Email 或 Google 驗證再結帳。" } }, correlationId, req);
+  }
   try {
     const merchantTradeNo = String((body as { merchantTradeNo?: string }).merchantTradeNo || "");
     const result = action === "mpg"
@@ -141,6 +169,8 @@ Deno.serve(async (req) => {
       ? await createCodShipment({ userId: String(user.id), merchantTradeNo, env: env(), repo })
       : action === "cvs-shipment"
       ? await createPaidCvsShipment({ userId: String(user.id), merchantTradeNo, env: env(), repo })
+      : action === "manual-orders"
+      ? await listManualOrders(String(user.id), repo)
       : action === "manual-ship"
       ? await noteManualShipment(String(user.id), body as Record<string, unknown>, repo)
       : await createPhysicalCheckout({ userId: String(user.id), body: body as Record<string, unknown>, env: env(), repo });
@@ -153,11 +183,24 @@ Deno.serve(async (req) => {
       : /insufficient stock/i.test(raw) ? "OUT_OF_STOCK"
       : /cart is empty/i.test(raw) ? "CART_EMPTY"
       : /idempotency key is stale/i.test(raw) ? "STALE_KEY"
+      : /recipient (name|phone|email) is invalid/i.test(raw) ? "RECIPIENT_INVALID"
+      : /not found or not enabled/i.test(raw) ? "PRODUCT_UNAVAILABLE"
+      : /outside the checkout limit/i.test(raw) ? "AMOUNT_LIMIT"
       : "CHECKOUT_FAILED";
-    const message = code === "CART_EMPTY" ? "購物車沒有商品，請從商品頁再結帳一次。"
-      : code === "COD_UNAVAILABLE" ? "目前無法使用超商取貨付款，請改選其他方式。"
-      : code === "STALE_KEY" ? "idempotency key is stale"
-      : raw || "建立訂單失敗。";
+    if (code === "CHECKOUT_FAILED") console.error(JSON.stringify({ event: "shop_physical_failed", correlationId, action, reason: raw.slice(0, 120) }));
+    const messages: Record<string, string> = {
+      ADDRESS_REQUIRED: "請填寫完整收件地址。",
+      NOT_ADMIN: "沒有儲存。請確認這是已付款的人工寄件訂單，而且目前帳號有管理權限。",
+      OUT_OF_STOCK: "商品庫存不足，請調整購物車後再試。",
+      CART_EMPTY: "購物車沒有商品，請從商品頁再結帳一次。",
+      COD_UNAVAILABLE: "目前無法使用超商取貨付款，請改選其他方式。",
+      STALE_KEY: "idempotency key is stale",
+      RECIPIENT_INVALID: "請確認收件人、手機與電子郵件格式。",
+      PRODUCT_UNAVAILABLE: "購物車中有已下架的商品，請移除後再試。",
+      AMOUNT_LIMIT: "單筆訂單金額需在 NT$20,000 以內。",
+      CHECKOUT_FAILED: /idempotency key/i.test(raw) ? "idempotency key is stale" : "系統暫時無法處理，請稍後再試。",
+    };
+    const message = messages[code];
     const status = code === "CHECKOUT_FAILED" ? 502 : code === "ADDRESS_REQUIRED" ? 400 : code === "NOT_ADMIN" || code === "NOT_FOUND" ? 403 : 409;
     return jsonResponse(status, { ok: false, error: { code, message } }, correlationId, req);
   }

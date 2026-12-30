@@ -48,6 +48,7 @@
     if (isClosed(order)) return "未出貨";
     const raw = String(order?.logistics_status || "").trim();
     if (raw === "已出貨") return "已出貨";
+    if (raw === "已付款／待確認庫存" && isSettledPaid(order)) return raw;
     if (isSettledPaid(order)) return "已付款／待人工出貨";
     return "待付款，付款後人工出貨";
   }
@@ -55,7 +56,7 @@
   function memberStatus(order) {
     if (!isPhysical(order)) return "";
     if (isSettledPaid(order) && String(order?.logistics_status || "") !== "已出貨") {
-      return "已付款／待人工出貨";
+      return logisticsLabel(order);
     }
     if (String(order?.logistics_status || "") === "已出貨") return "已出貨";
     return paymentLabel(order);

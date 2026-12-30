@@ -3,6 +3,8 @@
   const PRODUCTION_MPG = "https://core.newebpay.com/MPG/mpg_gateway";
   const KEY = "clawLucky.shopPay.key";
   const TRADE = "clawLucky.shopPay.trade";
+  const ADDED = "clawLucky.shopPay.added";
+  let submitting = false;
 
   function allowedMpgGateway() {
     const supabaseUrl = String(
@@ -42,6 +44,7 @@
   function clearCheckoutIdentity() {
     sessionStorage.removeItem(KEY);
     sessionStorage.removeItem(TRADE);
+    sessionStorage.removeItem(ADDED);
   }
 
   function checkoutKey() {
@@ -65,11 +68,18 @@
     const { data, error } = await window.supabaseClient.functions.invoke("shop-physical", options);
     if (error) {
       let message = "";
+      let code = "";
       try {
         const parsed = await error.context?.json?.();
         message = parsed?.error?.message || "";
+        code = parsed?.error?.code || "";
       } catch (_parseError) {
         message = "";
+      }
+      if (code === "IDENTITY_NOT_VERIFIED" || code === "UNAUTHORIZED") showLogin(true);
+      if (code === "RESERVATION_EXPIRED" || code === "NOT_PAYABLE") {
+        clearCheckoutIdentity();
+        hidePayButton();
       }
       throw new Error(safeMessage({ message }, "結帳請求失敗。"));
     }
@@ -105,9 +115,23 @@
     return String(params.get("product") || sessionProduct || "").trim();
   }
 
+  function hidePayButton() {
+    const next = document.getElementById("shopPayNext");
+    if (!next) return;
+    next.hidden = true;
+    next.innerHTML = "";
+  }
+
   function showPayButton(created) {
     const next = document.getElementById("shopPayNext");
     if (!next || !created?.merchant_trade_no) return;
+    if (created.payment_status && created.payment_status !== "unpaid") {
+      hidePayButton();
+      alertBox(created.payment_status === "paid"
+        ? `訂單 ${created.order_no} 已完成付款，請到「我的訂單」查看。`
+        : `訂單 ${created.order_no} 已結束，請重新建立訂單。`);
+      return;
+    }
     next.hidden = false;
     next.innerHTML = "";
     const payButton = document.createElement("button");
@@ -117,12 +141,14 @@
       ? "到藍新信用卡一次付清"
       : "到藍新 Sandbox 信用卡一次付清";
     payButton.addEventListener("click", async () => {
+      payButton.disabled = true;
       try {
         const mpg = await invoke({ action: "mpg", merchantTradeNo: created.merchant_trade_no });
         postForm(mpg.gateway, mpg.fields);
       } catch (error) {
         alertBox(safeMessage(error, "付款頁沒有開啟。"));
       }
+      payButton.disabled = false;
     });
     next.append(payButton);
     alertBox(`待付款訂單 ${created.order_no}，伺服器金額 NT$ ${created.total_amount}，含固定人工寄件運費 NT$ ${created.shipping_fee ?? 60}。付款結果要等藍新通知，這個頁面不會單獨把訂單改成已付款。`);
@@ -130,9 +156,13 @@
 
   async function startCheckout(event) {
     event.preventDefault();
+    if (submitting) return;
+    submitting = true;
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form).entries());
     alertBox("");
+    showLogin(false);
+    hidePayButton();
     try {
       const fromCart = isCartCheckoutSource(location.search);
       const productId = productIdForDirectBuy(
@@ -141,7 +171,10 @@
       );
       if (!fromCart && productId) {
         if (!window.ShopApi?.addToCart) throw new Error("購物車服務尚未載入");
-        await window.ShopApi.addToCart(productId, 1);
+        if (sessionStorage.getItem(ADDED) !== productId) {
+          await window.ShopApi.addToCart(productId, 1);
+          sessionStorage.setItem(ADDED, productId);
+        }
       }
       let created;
       try {
@@ -163,11 +196,14 @@
       }
       if (created?.payment_status && created.payment_status !== "unpaid") {
         clearCheckoutIdentity();
+      } else {
+        sessionStorage.setItem(TRADE, created.merchant_trade_no);
       }
-      sessionStorage.setItem(TRADE, created.merchant_trade_no);
       showPayButton(created);
     } catch (error) {
       alertBox(error?.message || "結帳失敗");
+    } finally {
+      submitting = false;
     }
   }
 
@@ -186,7 +222,7 @@
     if (!trade) return;
     const { data } = await window.supabaseClient
       .from("orders")
-      .select("order_no,payment_status,merchant_trade_no,total_amount,shipping_fee")
+      .select("order_no,payment_status,merchant_trade_no,total_amount,shipping_fee,reserved_until")
       .eq("merchant_trade_no", trade)
       .maybeSingle();
     if (!data) return;
@@ -194,7 +230,14 @@
       clearCheckoutIdentity();
       return;
     }
-    if (data.payment_status === "unpaid") showPayButton(data);
+    if (data.payment_status === "unpaid") {
+      const remaining = Date.parse(data.reserved_until || "") - Date.now();
+      if (remaining < 60000) {
+        clearCheckoutIdentity();
+        return;
+      }
+      showPayButton(data);
+    }
     if (["failed", "cancelled", "expired"].includes(data.payment_status)) clearCheckoutIdentity();
   }
 
@@ -233,7 +276,7 @@
             ? "開票未完成"
             : "發票待處理";
       const shipLabel = paid
-        ? (data?.logistics_status === "已出貨" ? "已出貨" : "已付款／待人工出貨")
+        ? (["已出貨", "已付款／待確認庫存"].includes(data?.logistics_status) ? data.logistics_status : "已付款／待人工出貨")
         : (data?.logistics_status || "待付款，付款後人工出貨");
       list.innerHTML = data
         ? `<dt>訂單</dt><dd>${escapeHtml(data.order_no || "")}</dd><dt>付款</dt><dd>${escapeHtml(paymentLabel)}</dd><dt>金額</dt><dd>NT$ ${escapeHtml(data.total_amount || "")}</dd><dt>運費</dt><dd>${data.shipping_fee == null ? "—" : `NT$ ${escapeHtml(data.shipping_fee)}`}</dd><dt>出貨</dt><dd>${escapeHtml(shipLabel)}</dd><dt>物流業者</dt><dd>${escapeHtml(data.shipping_carrier || "尚未填寫")}</dd><dt>物流單號</dt><dd>${escapeHtml(data.logistics_no || "尚未填寫")}</dd><dt>發票</dt><dd>${escapeHtml(invoiceLabel)}</dd>`
@@ -242,7 +285,8 @@
         clearCheckoutIdentity();
       }
       const settled = paid || ["failed", "cancelled", "expired", "cod_awaiting_pickup"].includes(data?.payment_status);
-      if (!settled && Date.now() - started < 180000) setTimeout(tick, 2000);
+      const invoicePending = paid && ["pending_day3", "issuing"].includes(data?.invoice_status) && Date.now() - started < 60000;
+      if ((!settled || invoicePending) && Date.now() - started < 180000) setTimeout(tick, 2000);
     }
     tick();
   }

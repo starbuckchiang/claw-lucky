@@ -23,6 +23,18 @@ function fail(status: number, code: string, message: string, extra: Record<strin
   return { status, body: { ok: false, error: { code, message, ...extra } } };
 }
 
+function notConfigured(missing: string[]) {
+  return fail(503, "SANDBOX_NOT_CONFIGURED", "付款服務暫時無法使用，請稍後再試。", { missing });
+}
+
+function checkoutClosed() {
+  return fail(503, "CHECKOUT_CLOSED", "商城結帳暫停開放，請稍後再試。");
+}
+
+function cvsClosed() {
+  return fail(409, "PAYMENT_UNAVAILABLE", "第一批只開放信用卡一次付清與人工郵局寄件。");
+}
+
 export async function createPhysicalCheckout(input: {
   userId: string;
   body: Record<string, unknown>;
@@ -31,7 +43,8 @@ export async function createPhysicalCheckout(input: {
 }) {
   const config = readSandboxConfig(input.env);
   const paymentPath = String(input.body.paymentPath || "card_manual");
-  if (!config.ok || !config.hosts) return fail(503, "SANDBOX_NOT_CONFIGURED", "Sandbox NewebPay is not configured.", { missing: config.missing });
+  if (!config.ok || !config.hosts) return notConfigured(config.missing);
+  if (!config.checkoutEnabled) return checkoutClosed();
   if (paymentPath === "card_manual") {
     const address = String(input.body.recipientAddress || "").trim();
     if (address.length < 8 || address.length > 120) return fail(400, "ADDRESS_REQUIRED", "請填寫完整收件地址。");
@@ -65,11 +78,21 @@ export async function mpgFormForOrder(input: {
   now?: number;
 }) {
   const config = readSandboxConfig(input.env);
-  if (!config.ok || !config.hosts) return fail(503, "SANDBOX_NOT_CONFIGURED", "Sandbox NewebPay is not configured.", { missing: config.missing });
+  if (!config.ok || !config.hosts) return notConfigured(config.missing);
+  if (!config.checkoutEnabled) return checkoutClosed();
   const order = await input.repo.getOwnOrder(input.userId, input.merchantTradeNo);
   if (!order) return fail(404, "NOT_FOUND", "找不到這筆訂單。");
   if (order.payment_method !== "CREDIT") return fail(409, "NOT_CARD", "這筆不是信用卡預付訂單。");
   if (order.payment_status !== "unpaid") return fail(409, "NOT_PAYABLE", "這筆訂單不能再付款。");
+  if (config.environment === "production" && order.fulfillment_channel !== "physical_manual") return cvsClosed();
+  const now = input.now || Math.floor(Date.now() / 1000);
+  let tradeLimit: number | undefined;
+  if (order.stock_released_at) return fail(409, "RESERVATION_EXPIRED", "這筆訂單已逾時，請重新建立訂單。");
+  if (order.reserved_until) {
+    const remaining = Math.floor(Date.parse(String(order.reserved_until)) / 1000) - now;
+    if (!Number.isFinite(remaining) || remaining < 60) return fail(409, "RESERVATION_EXPIRED", "這筆訂單已逾時，請重新建立訂單。");
+    tradeLimit = remaining;
+  }
   if (order.fulfillment_channel === "physical_cvs" && !order.pickup_store_id) {
     return fail(409, "STORE_REQUIRED", "請先選擇取貨門市。");
   }
@@ -84,7 +107,8 @@ export async function mpgFormForOrder(input: {
     email: String(order.recipient_email || ""),
     notifyUrl: `${input.env.SUPABASE_URL}/functions/v1/shop-newebpay-mpg-notify`,
     returnUrl: `${input.env.SUPABASE_URL}/functions/v1/shop-newebpay-mpg-return`,
-    timeStamp: input.now || Math.floor(Date.now() / 1000),
+    timeStamp: now,
+    tradeLimit,
   });
   if (!assertMpgBrowserFields(fields)) return fail(500, "NEWEBPAY_CONFIG", "付款欄位不完整。");
   if (resolveShopHosts(config.environment)?.mpg !== config.hosts.mpg) return fail(500, "NEWEBPAY_ENV", "NewebPay gateway mismatch.");
@@ -109,6 +133,7 @@ export async function storeMapForm(input: {
 }) {
   const config = readSandboxConfig(input.env);
   if (!config.ok || !config.hosts) return fail(503, "SANDBOX_NOT_CONFIGURED", "Sandbox NewebPay is not configured.", { missing: config.missing });
+  if (config.environment === "production") return cvsClosed();
   const order = await input.repo.getOwnOrder(input.userId, input.merchantTradeNo);
   if (!order || order.payment_status !== "unpaid") return fail(409, "NOT_PAYABLE", "這筆訂單不能再選門市。");
   const fields = await buildLogisticsForm({
@@ -247,6 +272,7 @@ export async function createPaidCvsShipment(input: {
 }) {
   const config = readSandboxConfig(input.env);
   if (!config.ok || !config.hosts) return fail(503, "SANDBOX_NOT_CONFIGURED", "Sandbox NewebPay is not configured.", { missing: config.missing });
+  if (config.environment === "production") return cvsClosed();
   const order = await input.repo.getOwnOrder(input.userId, input.merchantTradeNo);
   if (!order) return fail(404, "NOT_FOUND", "找不到這筆訂單。");
   if (order.fulfillment_channel === "physical_manual") {
@@ -282,6 +308,7 @@ export async function createShipmentOnce(input: {
   }
   const config = readSandboxConfig(input.env);
   if (!config.ok || !config.hosts) return { created: false, missing: config.missing };
+  if (config.environment === "production") return { created: false, reason: "CVS_UNAVAILABLE" };
   const tradeType = String(input.order.logistics_trade_type || "");
   if (tradeType === "1" && !config.codEnabled) return { created: false, reason: "COD_UNAVAILABLE" };
   if (tradeType === "3" && input.order.payment_status !== "paid") return { created: false, reason: "UNPAID" };

@@ -200,7 +200,13 @@ export function readSandboxConfig(env: Record<string, string | undefined>) {
   if (suppliedOrigin && !origin && !missing.includes("SHOP_PUBLIC_ORIGIN")) missing.push("SHOP_PUBLIC_ORIGIN");
   const hosts = resolveShopHosts(env.NEWEBPAY_ENV);
   if (!hosts && !missing.includes("NEWEBPAY_ENV")) missing.push("NEWEBPAY_ENV");
+  // The production project must never fall back to the sandbox gateway.
+  if (String(env.SUPABASE_URL || "").includes("umtqpstacjdwxcvcirbl.supabase.co") && environment !== "production" && !missing.includes("NEWEBPAY_ENV")) {
+    missing.push("NEWEBPAY_ENV");
+  }
   const sandbox = environment === "sandbox";
+  const checkoutFlag = String(env.SHOP_CHECKOUT_ENABLED ?? "").trim().toLowerCase();
+  const checkoutEnabled = environment === "production" ? checkoutFlag === "on" : checkoutFlag !== "off";
   const codFlag = String(env.NEWEBPAY_C2C_COD_ENABLED ?? "sandbox").trim().toLowerCase();
   const codEnabled = sandbox && Boolean(hosts) && codFlag !== "off" && codFlag !== "false" && codFlag !== "0";
   const ubn = String(env.NEWEBPAY_UBN || "").trim();
@@ -214,6 +220,7 @@ export function readSandboxConfig(env: Record<string, string | undefined>) {
     hosts,
     environment,
     codEnabled,
+    checkoutEnabled,
     ubn,
   };
 }
@@ -254,12 +261,13 @@ export async function buildShopMpgFields(input: {
   notifyUrl: string;
   returnUrl: string;
   timeStamp: number;
+  tradeLimit?: number;
 }): Promise<Record<string, string>> {
   if (!Number.isInteger(input.amount) || input.amount < 1 || input.amount > 20000) throw new Error("NEWEBPAY_AMOUNT");
   if (!/^[A-Za-z0-9_]{1,30}$/.test(input.merchantOrderNo)) throw new Error("NEWEBPAY_ORDER");
   if (input.notifyUrl === input.returnUrl) throw new Error("NEWEBPAY_URL");
   if (!input.notifyUrl.startsWith("https://") || !/^https?:\/\//.test(input.returnUrl)) throw new Error("NEWEBPAY_URL");
-  const trade = phpQuery({
+  const tradeFields: Record<string, string> = {
     MerchantID: input.merchantId,
     RespondType: "JSON",
     TimeStamp: String(input.timeStamp),
@@ -274,8 +282,12 @@ export async function buildShopMpgFields(input: {
     LoginType: "0",
     CREDIT: "1",
     EmailModify: "0",
-  });
-  if (/period|\/MPG\/period|InstFlag|WEBATM|VACC|CVSCOM/i.test(trade)) throw new Error("NEWEBPAY_URL");
+  };
+  if (input.tradeLimit) tradeFields.TradeLimit = String(Math.min(900, Math.max(60, Math.floor(input.tradeLimit))));
+  // Buyer-supplied email is excluded so addresses containing these words still work.
+  const guarded = phpQuery({ ...tradeFields, Email: "" });
+  if (/period|\/MPG\/period|InstFlag|WEBATM|VACC|CVSCOM/i.test(guarded)) throw new Error("NEWEBPAY_URL");
+  const trade = phpQuery(tradeFields);
   const tradeInfo = await encryptHex(trade, input.hashKey, input.hashIV);
   const digest = await tradeSha(tradeInfo, input.hashKey, input.hashIV);
   return {

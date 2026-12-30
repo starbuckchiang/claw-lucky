@@ -14,6 +14,8 @@
       <h1 class="good-section-title">人工出貨</h1>
       <p class="shop-sim-warning">只能登記已付款訂單的物流業者、物流單號與出貨狀態。這裡不能把訂單改成已付款。</p>
       <p id="manualShipAlert" class="shop-sim-alert" role="alert" hidden></p>
+      <p><button id="manualOrdersLoad" class="good-btn" type="button">載入已付款訂單</button></p>
+      <div id="manualOrders"></div>
       <form id="manualShipForm" class="shop-sim-form" autocomplete="off">
         <label class="shop-sim-field"><span>訂單編號</span><input name="orderId" required placeholder="訂單 id 或 LUCK-YYMMDD-流水號" /></label>
         <label class="shop-sim-field"><span>物流業者</span><input name="carrier" required maxlength="20" value="郵局" /></label>
@@ -21,7 +23,7 @@
         <label class="shop-sim-field"><span>出貨狀態</span>
           <select name="status">
             <option value="已付款／待人工出貨">已付款／待人工出貨</option>
-            <option value="已出貨">已出貨</option>
+            <option value="已出貨" selected>已出貨</option>
           </select>
         </label>
         <button class="good-btn good-btn-primary" type="submit">儲存出貨資料</button>
@@ -32,6 +34,65 @@
   <script src="./config.js?v=20260710-3"></script>
   <script src="./js/user.js?v=20260710-2"></script>
   <script>
+    async function loadManualOrders() {
+      const alertBox = document.getElementById("manualShipAlert");
+      const list = document.getElementById("manualOrders");
+      alertBox.hidden = true;
+      list.replaceChildren();
+      const session = await window.supabaseClient.auth.getSession();
+      const token = String(session?.data?.session?.access_token || "").trim();
+      if (!token) {
+        alertBox.hidden = false;
+        alertBox.textContent = "請先以管理員帳號登入。";
+        return;
+      }
+      const { data: result, error } = await window.supabaseClient.functions.invoke("shop-physical", {
+        body: { action: "manual-orders" },
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (error || !result?.ok) {
+        alertBox.hidden = false;
+        alertBox.textContent = "無法載入訂單。請確認目前帳號有管理權限。";
+        return;
+      }
+      if (!result.data.length) {
+        list.textContent = "目前沒有已付款的訂單。";
+        return;
+      }
+      for (const order of result.data) {
+        const card = document.createElement("div");
+        card.className = "shop-sim-banner";
+        const items = (order.order_items || []).map((item) => `${item.product_name} × ${item.quantity}`).join("、");
+        const lines = [
+          `${order.order_no}｜NT$ ${order.total_amount}｜${order.logistics_status || ""}`,
+          `付款時間：${order.paid_at ? new Date(order.paid_at).toLocaleString("zh-TW") : "—"}`,
+          `商品：${items}`,
+          `收件人：${order.recipient_name}　${order.recipient_phone}`,
+          `地址：${order.recipient_address}`,
+          `物流：${order.shipping_carrier || "—"} ${order.logistics_no || ""}`,
+          `發票：${order.invoice_no || order.invoice_status}${order.invoice_error ? `（${order.invoice_error}）` : ""}`,
+        ];
+        for (const line of lines) {
+          const p = document.createElement("p");
+          p.textContent = line;
+          card.append(p);
+        }
+        const pick = document.createElement("button");
+        pick.type = "button";
+        pick.className = "good-btn";
+        pick.textContent = "填入此訂單";
+        pick.addEventListener("click", () => {
+          const form = document.getElementById("manualShipForm");
+          form.elements.orderId.value = order.order_no;
+          form.elements.carrier.value = order.shipping_carrier || "郵局";
+          form.elements.trackingNo.value = order.logistics_no || "";
+          form.elements.trackingNo.focus();
+        });
+        card.append(pick);
+        list.append(card);
+      }
+    }
+    document.getElementById("manualOrdersLoad").addEventListener("click", loadManualOrders);
     document.getElementById("manualShipForm").addEventListener("submit", async (event) => {
       event.preventDefault();
       const alertBox = document.getElementById("manualShipAlert");

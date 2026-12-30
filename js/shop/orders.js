@@ -71,10 +71,13 @@
               ${fact("商店編號", String(order.merchant_trade_no || "").trim())}
               ${fact("物流業者", order.shipping_carrier || "")}
               ${fact("物流單號", order.logistics_no || "")}
-              ${fact("發票", invoiceNo || (order.invoice_status === "failed" ? "開票未完成" : ""))}
+              ${fact("發票", invoiceNo || (order.invoice_status === "failed" ? "開票未完成" : order.invoice_status === "review" ? "開票需人工核對" : ""))}
             ` : ""}
           </dl>
         </div>
+        ${physical && order.payment_status === "unpaid" && order.merchant_trade_no && Date.parse(order.reserved_until || "") - Date.now() > 60000
+          ? `<p><a href="./shop_pay_checkout.html?source=cart&amp;merchantTradeNo=${encodeURIComponent(order.merchant_trade_no)}">繼續付款</a></p>`
+          : ""}
         <div class="orders-items" id="order-items-${escapeHtml(orderId)}"></div>
         <button class="orders-toggle" type="button" data-order-id="${escapeHtml(orderId)}" data-shipping-fee="${Number(order?.shipping_fee || 0)}" data-total-amount="${Number(order?.total_amount || 0)}">查看詳情</button>
       </article>

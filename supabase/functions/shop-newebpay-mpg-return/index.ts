@@ -3,9 +3,13 @@ import { returnRedirect } from "../_shared/shop-physical-flow.mts";
 
 Deno.serve(async (req) => {
   const env = Deno.env.toObject();
-  const fields = req.method === "POST"
-    ? Object.fromEntries(new URLSearchParams(await req.text()).entries())
-    : Object.fromEntries(new URL(req.url).searchParams.entries());
+  const fields: Record<string, string> = {};
+  if (req.method === "POST" && (req.headers.get("content-type") || "").toLowerCase().includes("multipart/form-data")) {
+    for (const [key, value] of (await req.formData()).entries()) if (typeof value === "string") fields[key] = value;
+  } else {
+    const params = req.method === "POST" ? new URLSearchParams(await req.text()) : new URL(req.url).searchParams;
+    Object.assign(fields, Object.fromEntries(params.entries()));
+  }
   let merchantTradeNo = String(fields.MerchantOrderNo || "");
   if (!merchantTradeNo && fields.TradeInfo) {
     const config = readSandboxConfig(env);
