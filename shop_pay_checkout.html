@@ -28,7 +28,7 @@
       <form id="shopPayForm" class="shop-sim-form" autocomplete="off">
         <label class="shop-sim-field"><span>收件人</span><input name="recipientName" required maxlength="20" /></label>
         <label class="shop-sim-field"><span>手機</span><input name="recipientPhone" required pattern="09[0-9]{8}" /></label>
-        <label class="shop-sim-field"><span>電子郵件</span><input name="recipientEmail" type="email" required /></label>
+        <label class="shop-sim-field"><span>電子郵件</span><input name="recipientEmail" type="email" required maxlength="50" /></label>
         <label class="shop-sim-field"><span>收件地址</span><input name="recipientAddress" required minlength="8" maxlength="120" placeholder="縣市、區、路街與門牌" /></label>
         <fieldset>
           <legend>付款方式</legend>
@@ -45,6 +45,6 @@
   <script src="./config.js?v=20260710-3"></script>
   <script src="./js/user.js?v=20260710-2"></script>
   <script src="./js/shop/shop-api.js?v=20260817-1"></script>
-  <script src="./js/shop/shop-pay.js?v=20261207-preserve-cart"></script>
+  <script src="./js/shop/shop-pay.js?v=20261230-launch"></script>
 </body>
 </html>
