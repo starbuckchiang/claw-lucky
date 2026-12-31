@@ -41,6 +41,7 @@ Function：`shop-physical`（需登入）、`shop-newebpay-mpg-notify`、`shop-n
 - 預留逾時的訂單不能再開付款頁；付款頁限時最多 900 秒。逾時後才入帳會重新扣庫存，不足時標示「已付款／待確認庫存」。
 - 開票結果不明或開票中斷超過 2 分鐘，轉人工核對，不自動重送。
 - `shop_manual_ship.html` 可讓管理員載入已付款訂單的收件資料。
+- `orders.html` 的「人工出貨」入口與 `shop_manual_ship.html` 的內容，只在 `current_user_is_admin()` 確認登入帳號列於 `app_admins` 後顯示。讀取與儲存仍由 `shop-physical` 檢查權限。
 
 無交易自我檢查：以 `Authorization: Bearer <INVOICE_GATEWAY_TOKEN>` 呼叫 `GET https://umtqpstacjdwxcvcirbl.supabase.co/functions/v1/shop-newebpay-mpg-notify/self-check`。
 

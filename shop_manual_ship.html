@@ -10,7 +10,12 @@
 </head>
 <body class="shop-sim-page">
   <main class="good-page">
-    <section class="good-section">
+    <section class="good-section" id="adminGate">
+      <p id="adminGateMessage" role="status">正在確認權限...</p>
+      <p id="adminGateLogin" hidden><a href="./subscription.html?entry=member">前往會員登入</a></p>
+      <p><a href="./orders.html">← 回我的訂單</a></p>
+    </section>
+    <section class="good-section" data-admin-only hidden>
       <h1 class="good-section-title">人工出貨</h1>
       <p class="shop-sim-warning">只能登記已付款訂單的物流業者、物流單號與出貨狀態。這裡不能把訂單改成已付款。</p>
       <p id="manualShipAlert" class="shop-sim-alert" role="alert" hidden></p>
@@ -34,6 +39,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./config.js?v=20260710-3"></script>
   <script src="./js/user.js?v=20260710-2"></script>
+  <script src="./js/shop/admin-gate.js?v=20261231"></script>
   <script>
     async function loadManualOrders() {
       const alertBox = document.getElementById("manualShipAlert");
