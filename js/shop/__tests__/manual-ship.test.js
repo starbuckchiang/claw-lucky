@@ -38,7 +38,7 @@ function setup() {
   const document = {
     getElementById: (id) => els[id],
     createElement: element,
-    addEventListener: (_type, fn) => { onAccess = fn; }
+    addEventListener: (type, fn) => { if (type === "admin-access") onAccess = fn; }
   };
   const window = {
     supabaseClient: {
@@ -56,6 +56,8 @@ function setup() {
   class FormData {
     constructor(target) { this.entries = () => Object.entries(target.elements).map(([k, v]) => [k, v.value]); }
   }
+  window.ShopAdminCases = { load: async () => state.blocked, clear() {} };
+  state.blocked = new Set();
   vm.runInNewContext(source, { window, document, FormData });
   const access = async (detail) => { onAccess({ detail }); await settle(); };
   const card = () => els.manualOrders.childNodes[0];
@@ -88,6 +90,18 @@ test("picking an order resets the status and saving refreshes the list", async (
   assert.match(page.card().childNodes[0].textContent, /｜已出貨$/);
   assert.match(page.els.manualShipAlert.textContent, /已儲存 A/);
   assert.equal(page.form.elements.orderId.value, "");
+});
+
+test("orders under cancellation are left out of the shipping list", async () => {
+  const page = setup();
+  page.state.blocked = new Set(["A"]);
+  await page.access("admin");
+  assert.equal(page.card(), undefined);
+  page.state.blocked = null;
+  page.els.manualOrdersLoad.handlers.click();
+  await settle();
+  assert.equal(page.card(), undefined);
+  assert.match(page.els.manualOrders.textContent, /暫停顯示出貨清單/);
 });
 
 test("failures keep the form and can be retried", async () => {

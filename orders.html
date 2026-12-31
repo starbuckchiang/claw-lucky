@@ -6,13 +6,13 @@
   <title>Lucky Shop｜好運紀錄</title>
   <link rel="stylesheet" href="./css/base.css" />
   <link rel="stylesheet" href="./css/shop/product.css?v=20260709" />
-  <link rel="stylesheet" href="./css/shop/orders.css?v=20261230-launch" />
+  <link rel="stylesheet" href="./css/shop/orders.css?v=20261231-cancel" />
 </head>
 <body>
   <main class="product-page">
     <header class="product-nav">
       <a class="product-back" href="./good.html">← 回 Lucky Shop</a>
-      <a class="product-back" href="./shop_manual_ship.html" data-admin-only hidden>人工出貨</a>
+      <a class="product-back" href="./shop_manual_ship.html" data-admin-only hidden>出貨與退款管理</a>
     </header>
 
     <section class="product-hero">
@@ -25,6 +25,7 @@
 
     <section class="product-section">
       <h2>我的訂單</h2>
+      <p id="ordersNotice" class="orders-notice" role="status" hidden></p>
       <div id="ordersList" class="good-product-grid"></div>
     </section>
   </main>
@@ -35,8 +36,9 @@
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"></script>
   <script src="./js/user.js?v=20260710-2"></script>
   <script src="./js/shop/shop-api.js?v=20260817-1"></script>
-  <script src="./js/shop/order-card-status.js?v=20261230-launch"></script>
+  <script src="./js/shop/order-card-status.js?v=20261231-cancel"></script>
   <script src="./js/shop/admin-gate.js?v=20261231-2"></script>
-  <script src="./js/shop/orders.js?v=20261231-shipping"></script>
+  <script src="./js/shop/order-cancel.js?v=20261231-cancel"></script>
+  <script src="./js/shop/orders.js?v=20261231-cancel"></script>
 </body>
 </html>

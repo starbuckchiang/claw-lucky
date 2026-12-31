@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lucky Shop｜人工出貨</title>
+  <title>Lucky Shop｜人工出貨與取消退款</title>
   <link rel="stylesheet" href="./css/base.css" />
   <link rel="stylesheet" href="./css/shop/good.css?v=20260706" />
   <link rel="stylesheet" href="./css/shop/shop-sim.css?v=20261127-1" />
@@ -17,12 +17,16 @@
     </section>
     <section class="good-section" data-admin-only hidden>
       <p><a href="./orders.html">← 回我的訂單</a></p>
-      <h1 class="good-section-title">人工出貨</h1>
-      <p class="shop-sim-warning">只能登記已付款訂單的物流業者、物流單號與出貨狀態。這裡不能把訂單改成已付款。</p>
+      <h1 class="good-section-title">人工出貨與取消退款</h1>
       <div class="shop-sim-actions">
         <button id="manualOrdersLoad" class="good-btn good-btn-primary" type="button">重新整理</button>
-        <p>列出全部待出貨訂單（由舊到新），以及最近 20 筆已出貨訂單。</p>
       </div>
+      <h2>取消與退款</h2>
+      <p id="adminCasesNotice" class="shop-sim-alert" role="status" hidden></p>
+      <div id="adminCases"></div>
+      <h2>出貨</h2>
+      <p class="shop-sim-warning">寄出前請先重新整理，確認訂單仍在清單上。取消或退款中的訂單不會列出。這裡不能把訂單改成已付款。</p>
+      <p>列出全部待出貨訂單（由舊到新），以及最近 20 筆已出貨訂單。</p>
       <div id="manualOrders" aria-live="polite" style="margin-bottom: 14px;"></div>
       <form id="manualShipForm" class="shop-sim-form" autocomplete="off">
         <label class="shop-sim-field"><span>訂單編號</span><input name="orderId" required placeholder="訂單 id 或 LUCK-YYMMDD-流水號" /></label>
@@ -42,7 +46,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./config.js?v=20260710-3"></script>
   <script src="./js/user.js?v=20260710-2"></script>
-  <script src="./js/shop/manual-ship.js?v=20261231"></script>
+  <script src="./js/shop/admin-cases.js?v=20261231-cancel"></script>
+  <script src="./js/shop/manual-ship.js?v=20261231-cancel"></script>
   <script src="./js/shop/admin-gate.js?v=20261231-2"></script>
 </body>
 </html>

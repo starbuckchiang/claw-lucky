@@ -27,6 +27,17 @@
     return /^[A-Za-z0-9]{10}$/.test(invoiceNo) ? invoiceNo.toUpperCase() : "";
   }
 
+  let cases = {};
+  let refreshTimer = null;
+
+  function notify(message) {
+    const box = document.getElementById("ordersNotice");
+    if (!box) return;
+    box.textContent = message;
+    box.hidden = !message;
+    box.scrollIntoView?.({ block: "nearest" });
+  }
+
   function buildOrderCard(order) {
     const orderId = order?.id || "";
     const orderNo = String(order?.order_no || "").trim();
@@ -75,11 +86,12 @@
             ` : ""}
           </dl>
         </div>
-        ${physical && order.payment_status === "unpaid" && order.merchant_trade_no && Date.parse(order.reserved_until || "") - Date.now() > 60000
+        ${physical && order.payment_status === "unpaid" && !order.cancel_state && order.merchant_trade_no && Date.parse(order.reserved_until || "") - Date.now() > 60000
           ? `<p><a href="./shop_pay_checkout.html?source=cart&amp;merchantTradeNo=${encodeURIComponent(order.merchant_trade_no)}">繼續付款</a></p>`
           : ""}
         <div class="orders-items" id="order-items-${escapeHtml(orderId)}"></div>
         <button class="orders-toggle" type="button" data-order-id="${escapeHtml(orderId)}" data-shipping-fee="${Number(order?.shipping_fee || 0)}" data-total-amount="${Number(order?.total_amount || 0)}">查看詳情</button>
+        ${window.ShopOrderCancel ? window.ShopOrderCancel.render(order, cases[orderId]) : ""}
       </article>
     `;
   }
@@ -210,6 +222,24 @@
       if (!Array.isArray(data) || !data.length) {
         refs.ordersListEl.innerHTML = '<div class="good-product-empty">目前還沒有好運紀錄。</div>';
         return;
+      }
+
+      if (window.ShopOrderCancel) {
+        cases = data.some((order) => order.cancel_state)
+          ? await window.ShopOrderCancel.loadCases(window.supabaseClient)
+          : {};
+        window.ShopOrderCancel.bind(refs.ordersListEl, loadOrders, notify);
+        clearTimeout(refreshTimer);
+        if (data.some((order) => order.cancel_state === "cancel_pending")) {
+          const refresh = () => {
+            if (refs.ordersListEl.querySelector(".orders-cancel-form:not([hidden])")) {
+              refreshTimer = setTimeout(refresh, 30000);
+            } else {
+              loadOrders();
+            }
+          };
+          refreshTimer = setTimeout(refresh, 30000);
+        }
       }
 
       refs.ordersListEl.innerHTML = data.map(buildOrderCard).join("");

@@ -128,3 +128,56 @@
 .orders-toggle:hover {
   background: #f7e6c0;
 }
+
+.orders-toggle:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.orders-cancel {
+  margin-top: 0.6rem;
+  color: #6b4c2f;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.orders-cancel:has(strong) {
+  padding: 0.7rem 0.9rem;
+  border: 1px dashed #c4843a;
+  border-radius: 14px;
+  background: #fff4d6;
+}
+
+.orders-cancel p {
+  margin: 0.3rem 0 0;
+}
+
+.orders-cancel a {
+  color: #7a3f22;
+  font-weight: 700;
+}
+
+.orders-cancel-form {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 480px;
+}
+
+.orders-cancel-form textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.3rem;
+  padding: 0.5rem;
+  border: 1px solid #d6b47a;
+  border-radius: 10px;
+  font: inherit;
+}
+
+.orders-notice {
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  background: #fde8df;
+  color: #7a2e1e;
+  font-weight: 700;
+}
