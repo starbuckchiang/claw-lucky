@@ -146,6 +146,27 @@
       `;
     }).join("");
 
+    const shippingFee = Number(button.dataset.shippingFee || 0);
+    if (shippingFee > 0) {
+      container.innerHTML += `
+        <div class="orders-item">
+          <div class="orders-item-body">
+            <div class="orders-item-name">運費</div>
+            <div class="orders-item-desc">與商品金額一起計入結帳總額。</div>
+            <div class="orders-item-footer">
+              <span>數量 1</span>
+              <span>${escapeHtml(formatPrice(shippingFee))}</span>
+              <strong>${escapeHtml(formatPrice(shippingFee))}</strong>
+            </div>
+          </div>
+        </div>
+        <div class="orders-item-footer">
+          <span class="orders-item-name">結帳總額</span>
+          <strong>${escapeHtml(formatPrice(button.dataset.totalAmount))}</strong>
+        </div>
+      `;
+    }
+
     container.dataset.loaded = "true";
     container.style.display = "grid";
   }
