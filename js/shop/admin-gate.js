@@ -39,6 +39,8 @@
       document.getElementById("adminGateMessage").textContent = MESSAGES[access] || "";
       document.getElementById("adminGateLogin").hidden = access !== "signed_out";
     }
+
+    document.dispatchEvent(new CustomEvent("admin-access", { detail: access }));
   }
 
   document.addEventListener("DOMContentLoaded", () => {

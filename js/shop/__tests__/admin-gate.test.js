@@ -17,7 +17,8 @@ async function runGate({ user, rpc }) {
   const document = {
     getElementById: (id) => els[id],
     querySelectorAll: () => [adminOnly],
-    addEventListener: (_type, fn) => { ready = fn; }
+    addEventListener: (_type, fn) => { ready = fn; },
+    dispatchEvent: (event) => { state.access = event.detail; }
   };
   const window = {
     supabaseClient: {
@@ -28,7 +29,7 @@ async function runGate({ user, rpc }) {
       rpc: async (name) => { state.calls.push(name); return rpc; }
     }
   };
-  vm.runInNewContext(read("js/shop/admin-gate.js"), { window, document, setTimeout });
+  vm.runInNewContext(read("js/shop/admin-gate.js"), { window, document, setTimeout, CustomEvent });
   const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
   ready();
   await settle();
@@ -46,7 +47,9 @@ test("admins see admin content until they sign out", async () => {
   assert.deepEqual(gate.state.calls, ["current_user_is_admin"]);
   assert.equal(gate.adminOnly.hidden, false);
   assert.equal(gate.els.adminGate.hidden, true);
+  assert.equal(gate.state.access, "admin");
   await gate.signOut();
+  assert.equal(gate.state.access, "signed_out");
   assert.equal(gate.adminOnly.hidden, true);
   assert.equal(gate.els.adminGateLogin.hidden, false);
 });
