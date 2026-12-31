@@ -15,7 +15,7 @@
     ALREADY_REVIEWED: "這筆訂單的取消申請已審核過，如有疑問請聯絡客服。",
     REASON_REQUIRED: "請填寫取消原因（200 字以內）。"
   };
-  const INVOICE = { pending: "發票處理中", voided: "發票已作廢", allowance: "發票已開立折讓", not_issued: "" };
+  const INVOICE = { pending: "處理中", voided: "已作廢", allowance: "已開立折讓", not_issued: "未開立" };
 
   const esc = (value) => String(value ?? "")
     .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
@@ -33,6 +33,13 @@
     if (order.payment_status === "unpaid") return "cancel";
     if (order.payment_status === "paid" && order.logistics_status !== "已出貨") return "request";
     return "";
+  }
+
+  // The recorded handling result replaces the original issuing status.
+  function invoiceLabel(invoiceNo, item) {
+    const result = INVOICE[item?.invoice_result];
+    if (!result) return "";
+    return invoiceNo ? `${invoiceNo}（${result}）` : result;
   }
 
   function statusLines(order, item) {
@@ -53,7 +60,6 @@
         return [
           "已退款",
           item?.refund_amount != null ? `退款金額 NT$ ${Number(item.refund_amount).toLocaleString("zh-TW")}（${time(item.refunded_at)}）。實際入帳時間依發卡銀行作業為準。` : "",
-          INVOICE[item?.invoice_result] || "",
           note
         ];
       default:
@@ -148,5 +154,5 @@
     });
   }
 
-  return { actionFor, errorMessage, render, loadCases, bind };
+  return { actionFor, errorMessage, invoiceLabel, render, loadCases, bind };
 });

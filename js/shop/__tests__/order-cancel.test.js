@@ -45,11 +45,20 @@ test("confirming a cancellation calls the backend once and reloads", async () =>
   assert.equal(reloads, 1);
 });
 
+test("the invoice field shows the recorded handling result", () => {
+  assert.equal(cancel.invoiceLabel("", { invoice_result: "not_issued" }), "未開立");
+  assert.equal(cancel.invoiceLabel("", { invoice_result: "pending" }), "處理中");
+  assert.equal(cancel.invoiceLabel("AB12345678", { invoice_result: "voided" }), "AB12345678（已作廢）");
+  assert.equal(cancel.invoiceLabel("AB12345678", { invoice_result: "allowance" }), "AB12345678（已開立折讓）");
+  assert.equal(cancel.invoiceLabel("AB12345678", { invoice_result: null }), "");
+  assert.equal(cancel.invoiceLabel("AB12345678", undefined), "");
+});
+
 test("results show the refund, invoice handling, and escaped notes", () => {
   const refunded = cancel.render(order({ payment_status: "refunded", cancel_state: "refunded" }),
     { refund_amount: 160, refunded_at: "2026-12-31T02:00:00Z", invoice_result: "voided" });
   assert.match(refunded, /NT\$ 160/);
-  assert.match(refunded, /發票已作廢/);
+  assert.doesNotMatch(refunded, /作廢/);
   const rejected = cancel.render(order({ payment_status: "paid", cancel_state: "rejected" }), { review_note: "<b>no</b>" });
   assert.match(rejected, /&lt;b&gt;no/);
   assert.doesNotMatch(rejected, /data-cancel/);

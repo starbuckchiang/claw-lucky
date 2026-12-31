@@ -78,6 +78,16 @@
       ${field("待處理原因或說明", text("note"))}`, "登記發票結果");
   }
 
+  // Shows the handling result once one exists. The original issuing status
+  // stays visible while the admin still has to handle the invoice.
+  function invoiceText(item) {
+    const issued = item.order_invoice_no || INVOICE_STATE[item.order_invoice_status] || item.order_invoice_status;
+    if (!item.invoice_result) return issued;
+    const invoiceNo = item.invoice_no || item.order_invoice_no;
+    const original = item.invoice_result === "pending" && !invoiceNo && issued ? `原開票狀態：${issued}` : "";
+    return [INVOICE[item.invoice_result], invoiceNo, original, item.invoice_reference, item.invoice_note].filter(Boolean).join("｜");
+  }
+
   function card(item) {
     const late = item.kind === "late_payment";
     const items = (item.items || []).map((row) => `${row.name} × ${row.quantity}`).join("、");
@@ -94,11 +104,10 @@
       ${line("藍新交易序號", item.paid_trade_no)}
       ${line(late ? "入帳前狀態" : "申請前出貨狀態", late ? PRIOR[item.prior_payment_status] || item.prior_payment_status : item.prior_logistics_status)}
       ${line("已登記物流", item.logistics_no ? `${item.shipping_carrier || ""} ${item.logistics_no}` : "")}
-      ${line("發票", item.order_invoice_no || INVOICE_STATE[item.order_invoice_status] || item.order_invoice_status)}
+      ${line("發票", invoiceText(item))}
       ${line("審核說明", item.review_note)}
       ${line("出貨核對", item.shipment_check ? `${SHIPMENT[item.shipment_check]}，${item.restocked_at ? "已回補庫存" : item.restock ? "退款後回補庫存" : "不回補庫存"}` : "")}
       ${line("退款紀錄", item.refund_result ? [REFUND[item.refund_result], item.refund_amount != null ? money(item.refund_amount) : "", item.refund_reference, item.refund_note].filter(Boolean).join("｜") : "")}
-      ${line("發票處理", item.invoice_result ? [INVOICE[item.invoice_result], item.invoice_no, item.invoice_reference, item.invoice_note].filter(Boolean).join("｜") : "")}
       <div class="shop-sim-form">
         ${item.status === "requested" ? reviewForms(item) : ""}
         ${item.status === "refunding" ? refundForm(item) : ""}

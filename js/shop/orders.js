@@ -82,7 +82,7 @@
               ${fact("商店編號", String(order.merchant_trade_no || "").trim())}
               ${fact("物流業者", order.shipping_carrier || "")}
               ${fact("物流單號", order.logistics_no || "")}
-              ${fact("發票", invoiceNo || (order.invoice_status === "failed" ? "開票未完成" : order.invoice_status === "review" ? "開票需人工核對" : ""))}
+              ${fact("發票", window.ShopOrderCancel?.invoiceLabel?.(invoiceNo, cases[orderId]) || invoiceNo || (order.invoice_status === "failed" ? "開票未完成" : order.invoice_status === "review" ? "開票需人工核對" : ""))}
             ` : ""}
           </dl>
         </div>
