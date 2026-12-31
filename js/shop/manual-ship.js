@@ -69,22 +69,35 @@
     loadButton.disabled = true;
     loadButton.textContent = "載入中...";
     if (!list.childNodes.length) list.textContent = "正在載入訂單...";
-    const result = await invoke({ action: "manual-orders" });
+    const cases = window.ShopAdminCases;
+    const [result, blocked] = await Promise.all([
+      invoke({ action: "manual-orders" }),
+      cases ? cases.load() : new Set()
+    ]);
     if (run !== latestLoad) return;
     loadButton.disabled = false;
     loadButton.textContent = "重新整理";
+    if (result.ok && !blocked) {
+      list.textContent = "無法確認取消申請狀態，暫停顯示出貨清單。請按「重新整理」再試一次。";
+      return;
+    }
     if (!result.ok) {
       list.textContent = result.signedOut
         ? "請先以管理員帳號登入。"
         : "無法載入訂單。請按「重新整理」再試一次，或確認目前帳號有管理權限。";
       return;
     }
-    if (!result.data.length) {
-      list.textContent = "目前沒有已付款的訂單。";
+    const orders = result.data.filter((order) => !blocked.has(order.order_no));
+    if (!orders.length) {
+      list.textContent = "目前沒有可出貨的已付款訂單。";
       return;
     }
-    list.replaceChildren(...result.data.map(buildCard));
+    list.replaceChildren(...orders.map(buildCard));
   }
+
+  document.addEventListener("shop-cases-changed", () => {
+    if (active) loadManualOrders();
+  });
 
   loadButton.addEventListener("click", () => {
     showAlert("");
@@ -103,7 +116,8 @@
     if (!result.ok) {
       showAlert(result.signedOut
         ? "請先以管理員帳號登入。"
-        : result.message || "沒有儲存。請確認這是已付款的人工寄件訂單，而且目前帳號有管理權限。");
+        : "沒有儲存。這筆訂單可能已申請取消或退款，請先不要寄出，並確認最新狀態。");
+      if (!result.signedOut) await loadManualOrders();
       return;
     }
     form.reset();
@@ -122,6 +136,7 @@
       return;
     }
     latestLoad++;
+    window.ShopAdminCases?.clear();
     list.replaceChildren();
     form.reset();
     showAlert("");

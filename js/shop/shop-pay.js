@@ -56,6 +56,15 @@
     return idempotencyKey;
   }
 
+  async function hasPendingCancel() {
+    try {
+      const { data } = await window.supabaseClient.from("orders").select("id").eq("cancel_state", "cancel_pending").limit(1);
+      return Boolean(data?.length);
+    } catch (_error) {
+      return false;
+    }
+  }
+
   async function invoke(body) {
     if (!window.supabaseClient?.functions?.invoke) throw new Error("登入元件尚未載入");
     const token = await memberAccessToken();
@@ -80,6 +89,9 @@
       if (code === "RESERVATION_EXPIRED" || code === "NOT_PAYABLE") {
         clearCheckoutIdentity();
         hidePayButton();
+      }
+      if (code === "PAYMENT_IN_PROGRESS" && await hasPendingCancel()) {
+        message = "你有一筆訂單正在取消處理中。原付款頁失效後（最多約 19 分鐘）就能重新結帳，進度請到「我的訂單」查看。";
       }
       throw new Error(safeMessage({ message }, "結帳請求失敗。"));
     }
@@ -222,11 +234,11 @@
     if (!trade) return;
     const { data } = await window.supabaseClient
       .from("orders")
-      .select("order_no,payment_status,merchant_trade_no,total_amount,shipping_fee,reserved_until")
+      .select("*")
       .eq("merchant_trade_no", trade)
       .maybeSingle();
     if (!data) return;
-    if (data.payment_status === "paid") {
+    if (data.payment_status === "paid" || data.payment_status === "refunded" || data.cancel_state) {
       clearCheckoutIdentity();
       return;
     }
@@ -263,10 +275,15 @@
         failed: "付款失敗",
         cancelled: "已取消",
         expired: "已逾時未付款",
+        refunded: "已退款",
       };
-      const paymentLabel = paymentLabels[data?.payment_status] || data?.payment_status || "";
+      const paymentLabel = data?.logistics_status === "已收款／待人工對帳"
+        ? "款項核對中"
+        : paymentLabels[data?.payment_status] || data?.payment_status || "";
       const invoiceNo = /^[A-Za-z0-9]{10}$/.test(String(data?.invoice_no || "")) ? String(data.invoice_no).toUpperCase() : "";
-      const invoiceLabel = data?.invoice_status === "issued" && invoiceNo
+      const invoiceLabel = data?.payment_status === "refunded"
+        ? `${invoiceNo ? `${invoiceNo}，` : ""}處理結果請見「我的訂單」`
+        : data?.invoice_status === "issued" && invoiceNo
         ? `已開立 ${invoiceNo}`
         : data?.invoice_status === "review"
           ? "開票需人工核對"
@@ -274,17 +291,24 @@
           ? "開票處理中"
           : data?.invoice_status === "failed"
             ? "開票未完成"
-            : "發票待處理";
-      const shipLabel = paid
+            : data?.invoice_status === "held"
+              ? "暫不開立"
+              : "發票待處理";
+      const heldLabel = {
+        "已收款／待人工對帳": "訂單已取消或結束，收到的款項將由客服核對並處理退款",
+        "取消審核中": "暫停出貨，等待取消審核",
+        "已取消出貨": "未出貨",
+      }[data?.logistics_status];
+      const shipLabel = heldLabel || (paid
         ? (["已出貨", "已付款／待確認庫存"].includes(data?.logistics_status) ? data.logistics_status : "已付款／待人工出貨")
-        : (data?.logistics_status || "待付款，付款後人工出貨");
+        : (data?.logistics_status || "待付款，付款後人工出貨"));
       list.innerHTML = data
         ? `<dt>訂單</dt><dd>${escapeHtml(data.order_no || "")}</dd><dt>付款</dt><dd>${escapeHtml(paymentLabel)}</dd><dt>金額</dt><dd>NT$ ${escapeHtml(data.total_amount || "")}</dd><dt>運費</dt><dd>${data.shipping_fee == null ? "—" : `NT$ ${escapeHtml(data.shipping_fee)}`}</dd><dt>出貨</dt><dd>${escapeHtml(shipLabel)}</dd><dt>物流業者</dt><dd>${escapeHtml(data.shipping_carrier || "尚未填寫")}</dd><dt>物流單號</dt><dd>${escapeHtml(data.logistics_no || "尚未填寫")}</dd><dt>發票</dt><dd>${escapeHtml(invoiceLabel)}</dd>`
         : "<dt>狀態</dt><dd>處理中，正在向伺服器查詢。這不代表已付款。</dd>";
-      if (paid || ["failed", "cancelled", "expired"].includes(data?.payment_status)) {
+      if (paid || ["failed", "cancelled", "expired", "refunded"].includes(data?.payment_status)) {
         clearCheckoutIdentity();
       }
-      const settled = paid || ["failed", "cancelled", "expired", "cod_awaiting_pickup"].includes(data?.payment_status);
+      const settled = paid || ["failed", "cancelled", "expired", "refunded", "cod_awaiting_pickup"].includes(data?.payment_status);
       const invoicePending = paid && ["pending_day3", "issuing"].includes(data?.invoice_status) && Date.now() - started < 60000;
       if ((!settled || invoicePending) && Date.now() - started < 180000) setTimeout(tick, 2000);
     }

@@ -22,7 +22,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./config.js?v=20260710-3"></script>
   <script src="./js/user.js?v=20260710-2"></script>
-  <script src="./js/shop/shop-pay.js?v=20261230-launch"></script>
+  <script src="./js/shop/shop-pay.js?v=20261231-cancel"></script>
   <script>
     (function () {
       const heading = document.getElementById("shopPayHeading");
@@ -30,22 +30,23 @@
       const state = document.getElementById("shopPayState");
       const hint = document.getElementById("shopPayHint");
       const list = document.getElementById("shopPayStatus");
-      function serverSaysPaid() {
+      function paymentText() {
         const terms = list.querySelectorAll("dt");
         for (const term of terms) {
           if (term.textContent.trim() !== "付款") continue;
           const value = term.nextElementSibling;
-          return Boolean(value && value.textContent.trim() === "已付款");
+          return value ? value.textContent.trim() : "";
         }
-        return false;
+        return "";
       }
       function showCopy() {
-        const paid = serverSaysPaid();
-        heading.textContent = paid ? "付款成功" : "正在確認付款結果";
-        document.title = paid ? "付款成功" : "正在確認付款結果";
-        state.textContent = paid ? "目前狀態：付款成功" : "目前狀態：尚未確認";
-        pending.hidden = paid;
-        hint.hidden = paid;
+        const text = paymentText();
+        const title = text === "已付款" ? "付款成功" : ["款項核對中", "已退款"].includes(text) ? text : "";
+        heading.textContent = title || "正在確認付款結果";
+        document.title = title || "正在確認付款結果";
+        state.textContent = `目前狀態：${title || "尚未確認"}`;
+        pending.hidden = Boolean(title);
+        hint.hidden = Boolean(title);
       }
       new MutationObserver(showCopy).observe(list, { childList: true, subtree: true, characterData: true });
     })();
