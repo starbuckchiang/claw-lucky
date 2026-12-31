@@ -2,8 +2,12 @@
   const refs = {
     cartListEl: document.getElementById("cartList"),
     cartSubtotalEl: document.getElementById("cartSubtotal"),
+    cartShippingEl: document.getElementById("cartShipping"),
     cartTotalEl: document.getElementById("cartTotal")
   };
+
+  // Display only. Must match v_shipping_fee in create_shop_manual_card_checkout.
+  const SHIPPING_FEE = 60;
 
   let cartItems = [];
 
@@ -129,6 +133,12 @@
     `;
   }
 
+  function renderSummary(subtotal, shipping) {
+    if (refs.cartSubtotalEl) refs.cartSubtotalEl.textContent = formatPrice(subtotal);
+    if (refs.cartShippingEl) refs.cartShippingEl.textContent = formatPrice(shipping);
+    if (refs.cartTotalEl) refs.cartTotalEl.textContent = formatPrice(subtotal + shipping);
+  }
+
   function renderCart() {
     if (!refs.cartListEl) {
       return;
@@ -136,12 +146,7 @@
 
     if (!Array.isArray(cartItems) || !cartItems.length) {
       refs.cartListEl.innerHTML = '<div class="good-product-empty">目前好運籃裡還沒有商品。</div>';
-      if (refs.cartSubtotalEl) {
-        refs.cartSubtotalEl.textContent = formatPrice(0);
-      }
-      if (refs.cartTotalEl) {
-        refs.cartTotalEl.textContent = formatPrice(0);
-      }
+      renderSummary(0, 0);
       return;
     }
 
@@ -152,13 +157,7 @@
       return sum + Number(product.price || 0) * Number(item?.quantity || 0);
     }, 0);
 
-    if (refs.cartSubtotalEl) {
-      refs.cartSubtotalEl.textContent = formatPrice(total);
-    }
-
-    if (refs.cartTotalEl) {
-      refs.cartTotalEl.textContent = formatPrice(total);
-    }
+    renderSummary(total, SHIPPING_FEE);
   }
 
   async function loadCart() {
@@ -178,9 +177,8 @@
       if (refs.cartListEl) {
         refs.cartListEl.innerHTML = '<div class="good-product-empty">購物車讀取失敗。</div>';
       }
-      if (refs.cartTotalEl) {
-        refs.cartTotalEl.textContent = formatPrice(0);
-      }
+      cartItems = [];
+      renderSummary(0, 0);
     }
   }
 
