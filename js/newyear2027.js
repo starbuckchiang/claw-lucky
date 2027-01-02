@@ -17,7 +17,6 @@
   var shareLine = document.getElementById("nyShareLine");
   var shareCopy = document.getElementById("nyShareCopy");
   var copyStatus = document.getElementById("nyCopyStatus");
-  var robots = document.querySelector('meta[name="robots"]');
 
   function isProduction() {
     var host = location.hostname;
@@ -38,28 +37,8 @@
     }
   }
 
-  function setMeta(attr, key, value) {
-    var node = document.querySelector("meta[" + attr + '="' + key + '"]');
-    if (node) node.setAttribute("content", value);
-  }
-
-  function applySeo() {
-    var url = campaignUrl();
-    var image = new URL("./images/newyear2027/og-image.png", location.href).href;
-    setMeta("property", "og:url", url);
-    setMeta("property", "og:image", image);
-    if (isProduction()) {
-      if (robots) robots.setAttribute("content", "index,follow");
-      var canonical = document.querySelector('link[rel="canonical"]');
-      if (!canonical) {
-        canonical = document.createElement("link");
-        canonical.rel = "canonical";
-        document.head.appendChild(canonical);
-      }
-      canonical.href = PRODUCTION_URL;
-    } else if (robots) {
-      robots.setAttribute("content", "noindex,nofollow");
-    }
+  function showCopyStatus(message) {
+    if (copyStatus) copyStatus.textContent = message;
   }
 
   function prefersReducedMotion() {
@@ -136,26 +115,27 @@
     if (shareCopy) {
       shareCopy.addEventListener("click", function () {
         track("newyear_share_click", { method: "copy" });
-        var done = function () {
-          if (copyStatus) copyStatus.textContent = "已複製活動連結";
-        };
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(url).then(done).catch(fallbackCopy);
+          navigator.clipboard.writeText(url).then(function () {
+            showCopyStatus("已複製活動連結");
+          }).catch(fallbackCopy);
         } else {
           fallbackCopy();
         }
         function fallbackCopy() {
           var input = document.createElement("textarea");
           input.value = url;
+          input.setAttribute("readonly", "");
           document.body.appendChild(input);
           input.select();
+          var ok = false;
           try {
-            document.execCommand("copy");
-            done();
+            ok = document.execCommand("copy");
           } catch (err) {
-            if (copyStatus) copyStatus.textContent = url;
+            ok = false;
           }
           document.body.removeChild(input);
+          showCopyStatus(ok ? "已複製活動連結" : url);
         }
       });
     }
@@ -167,7 +147,6 @@
     }
   }
 
-  applySeo();
   track("newyear_page_view");
   restorePrize();
   bindShare();

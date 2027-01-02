@@ -219,10 +219,14 @@
 }
 
 .ny-btn:focus-visible,
-.ny-btn-ghost:focus-visible,
-.ny-packet:focus-visible {
+.ny-btn-ghost:focus-visible {
   outline: 3px solid #ffe082;
   outline-offset: 3px;
+}
+
+.ny-packet:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px #ffe082, 0 16px 28px rgba(80, 0, 8, 0.28);
 }
 
 .ny-btn-ghost {
@@ -359,7 +363,7 @@
   justify-content: center;
 }
 
-.ny-copy-status {
+.ny-share p.ny-copy-status {
   min-height: 22px;
   margin: 10px 0 0;
   color: #2e7d32;

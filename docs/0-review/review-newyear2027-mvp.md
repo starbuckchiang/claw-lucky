@@ -77,10 +77,10 @@
 
 ## 5. SEO 與追蹤
 
-- Title / Description / OG title / OG description / OG image 已設定。
-- 測試環境（非 `magic-snail.tw`）預設 `noindex,nofollow`，不寫 production canonical。
-- 正式環境 hostname 為 `magic-snail.tw` 時，JS 改為 `index,follow` 並加上 canonical `https://magic-snail.tw/newyear2027`。
-- 分享網址：測試用目前頁面 URL；正式用 `https://magic-snail.tw/newyear2027`。
+- Title / Description / OG title / OG description / OG image 已寫在靜態 HTML。
+- 本 Preview 頁固定 `noindex,nofollow`。搜尋引擎不一定執行 JS，因此不以瀏覽器改 robots / canonical / OG。
+- 分享按鈕（LINE、Web Share、複製）仍依目前 hostname 決定網址：測試用當前頁，正式 host 用 `https://magic-snail.tw/newyear2027`。
+- 正式上線時須改靜態 HTML：拿掉 noindex、加上 canonical `https://magic-snail.tw/newyear2027`，並把 `og:url` / `og:image` / `twitter:image` 換成正式網址。
 - 既無流量分析工具。事件以 `dataLayer.push` 送出，若未來有 `gtag` 會一併轉送：
   - `newyear_page_view`
   - `newyear_send_redpacket_click`
@@ -128,8 +128,9 @@
 2. **素材替換**：Hero、OG、桌布為測試版原創 3D 吉祥物，頁面已標「測試版」。正式上線前須換成品牌核定檔。
 3. **Logo**：官網無獨立點陣 logo 檔，本次使用自行繪製 SVG 蝸牛標誌 + 既有「福」字風格。
 4. **流量分析**：確認正式站現有工具後，接上上述五個事件。
-5. **GitHub Pages**：合併後測試路徑為 `https://starbuckchiang.github.io/claw-lucky/newyear2027.html`。本次不得合併。
-6. **Web Share API**：需在真實手機瀏覽器再點一次「手機分享」。
+5. **SEO 靜態值**：正式上線須拿掉 `noindex`、加上 canonical，並把 OG／Twitter 圖與網址改成 `https://magic-snail.tw/newyear2027`。
+6. **GitHub Pages**：合併後測試路徑為 `https://starbuckchiang.github.io/claw-lucky/newyear2027.html`。本次不得合併。
+7. **Web Share API**：需在真實手機瀏覽器再點一次「手機分享」。
 
 ## 9. 截圖與錄影（本機驗收產物）
 
