@@ -118,8 +118,7 @@
 ## 7. Git
 
 - Branch：`feat/newyear2027-mvp`
-- Commit ID：見 PR（提交後填入）
-- PR：見 GitHub（提交後填入）
+- Commit ID：`978db16372955f6a44f9d31c8850f806ccaaa077`
 
 ## 8. 尚未完成／正式上線前必做
 
