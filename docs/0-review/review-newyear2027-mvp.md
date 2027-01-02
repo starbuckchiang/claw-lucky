@@ -118,7 +118,9 @@
 ## 7. Git
 
 - Branch：`feat/newyear2027-mvp`
-- Commit ID：`978db16372955f6a44f9d31c8850f806ccaaa077`
+- Feature commit：`978db16372955f6a44f9d31c8850f806ccaaa077`
+- Head：`2afea12cac1eadcc132770c1a55cd8d71c59d442`
+- PR：https://github.com/starbuckchiang/claw-lucky/pull/22
 
 ## 8. 尚未完成／正式上線前必做
 
