@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 160" role="img" aria-label="紅包">
+  <defs>
+    <linearGradient id="red" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#e53935"/>
+      <stop offset="100%" stop-color="#8e1018"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="18" width="96" height="128" rx="10" fill="url(#red)" stroke="#e8c547" stroke-width="4"/>
+  <polygon points="12,18 108,18 60,70" fill="#c62828" stroke="#e8c547" stroke-width="3"/>
+  <circle cx="60" cy="92" r="22" fill="#f3d27a"/>
+  <text x="60" y="102" text-anchor="middle" font-size="28" font-family="serif" fill="#8e1018">福</text>
+</svg>
