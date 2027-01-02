@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" role="img" aria-label="神奇蝸牛">
+  <defs>
+    <linearGradient id="shell" x1="20" y1="12" x2="68" y2="70">
+      <stop offset="0%" stop-color="#f3d27a"/>
+      <stop offset="55%" stop-color="#d4242a"/>
+      <stop offset="100%" stop-color="#8e1018"/>
+    </linearGradient>
+  </defs>
+  <rect width="80" height="80" rx="18" fill="#7a1018"/>
+  <ellipse cx="38" cy="54" rx="22" ry="12" fill="#f4c7a8"/>
+  <circle cx="48" cy="38" r="20" fill="url(#shell)"/>
+  <path d="M48 22c8 4 14 12 14 20 0 10-8 18-18 18-7 0-13-4-16-10" fill="none" stroke="#f7e2b6" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="28" cy="46" r="7" fill="#fff8ec"/>
+  <circle cx="40" cy="46" r="7" fill="#fff8ec"/>
+  <circle cx="29" cy="47" r="3" fill="#3b1a12"/>
+  <circle cx="41" cy="47" r="3" fill="#3b1a12"/>
+  <path d="M22 34l-2-10M34 33l2-10" stroke="#f4c7a8" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="20" cy="22" r="3.2" fill="#f4c7a8"/>
+  <circle cx="36" cy="21" r="3.2" fill="#f4c7a8"/>
+</svg>

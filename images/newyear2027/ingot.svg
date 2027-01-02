@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 72" role="img" aria-label="金元寶">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#fff3b0"/>
+      <stop offset="45%" stop-color="#e8c547"/>
+      <stop offset="100%" stop-color="#b8860b"/>
+    </linearGradient>
+  </defs>
+  <path d="M18 28c8-16 76-16 84 0 6 10 10 22-8 32H26c-18-10-14-22-8-32z" fill="url(#gold)" stroke="#8d6220" stroke-width="2"/>
+  <ellipse cx="60" cy="26" rx="28" ry="8" fill="#fff6c8" opacity=".55"/>
+</svg>
